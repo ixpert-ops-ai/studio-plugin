@@ -74,7 +74,9 @@ data class RequirementAnalysisResult(
     // 경고(확인 안 됨)가 붙은 항목 이름(예: "응답자 이메일"): 결과 화면이 /implement 안내 앞에 "구현 전에 확인이 필요합니다" 한 줄을 붙인다
     val confirmItems: List<String> = emptyList(),
     // 경고 항목 가운데 사용자가 "새로 저장"이라 답해 기존 데이터가 없다고 정해진 것(구현 범위에 컬럼 추가·수집 경로가 들어간다)
-    val newDataItems: List<String> = emptyList()
+    val newDataItems: List<String> = emptyList(),
+    // 영향도 보고서 v1(ImpactReport.kt). targets는 targetFiles와 경로·순서가 같다. 만들지 못했거나 대체 경로 결과면 null
+    val impactReport: ImpactReport? = null
 )
 
 class RequirementAnalysisPipeline(
@@ -111,7 +113,9 @@ class RequirementAnalysisPipeline(
             }
             val updated = last.copy(
                 targetFiles = last.targetFiles + added,
-                removedCandidates = last.removedCandidates.orEmpty().filter { it.path !in restored }
+                removedCandidates = last.removedCandidates.orEmpty().filter { it.path !in restored },
+                // 보고서도 같은 파일을 같은 순서로 붙인다(targets와 targetFiles의 경로·순서 불변식)
+                impactReport = ImpactReportBuilder.appendRestored(last.impactReport, added)
             )
             lastResult = updated
             return RestoreOutcome(restored, ignored, updated)
@@ -638,6 +642,14 @@ class RequirementAnalysisPipeline(
                 userExcluded.associateWith { p -> targetFiles.firstOrNull { it.path == p } ?: TargetFileSpec(0, p, "MODIFY", "사용자 제외 요청에서 되살린 파일") }
         )
 
+        // 영향도 보고서 v1: LLM 호출 없이 위에서 계산한 값으로 만든다. 실패해도 분석 결과는 그대로 낸다(PathRoles·ReasonGuard와 같은 방식)
+        val impactReport = try {
+            ImpactReportBuilder.build(validatedTargetFiles, projectGraph, pathRoles, discoveryResult, pinnedPaths)
+        } catch (e: Exception) {
+            logger.warn("영향도 보고서 생성 실패(보고서 없이 진행)", e)
+            null
+        }
+
         val result = RequirementAnalysisResult(
             summary = finalReasoning,
             targetFiles = validatedTargetFiles,
@@ -646,7 +658,8 @@ class RequirementAnalysisPipeline(
             suggestedNewFiles = verifiedSuggestedNewFiles,
             removedCandidates = removedCandidates,
             confirmItems = claimFindings.filter { it.unresolved }.map { it.label },
-            newDataItems = claimFindings.filter { !it.unresolved && ClaimedFieldCheck.isNewData(it.answer!!) }.map { it.label }
+            newDataItems = claimFindings.filter { !it.unresolved && ClaimedFieldCheck.isNewData(it.answer!!) }.map { it.label },
+            impactReport = impactReport
         )
 
         // --- ClarificationContract 생산 및 디스크 저장 (Analyze 산출물 계약 단독 생산) ---
