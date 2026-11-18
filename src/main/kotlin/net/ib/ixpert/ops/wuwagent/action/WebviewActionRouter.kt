@@ -505,9 +505,9 @@ class WebviewActionRouter(private val project: Project) {
                             }
                             
                             val extraText = "\n\n💡 변경 지시서를 확인하고 코드를 반영해주세요."
+                            // B-87 (다)-1c: 안내 청크 → chat 순서를 지킨다(chat을 즉시 보내면 큐에 든 청크가 chat 뒤에 도착한다)
                             ApplicationManager.getApplication().invokeLater {
-                                bridge.sendMessageChunk(messageId, extraText)
-                                bridge.sendMessage("chat", "", messageId)
+                                ResultMessageSender(BridgeResultSink(bridge)).finishImplement(messageId, extraText)
                             }
                         } catch (e: Exception) {
                             logger.error("ImplementationPipeline Error", e)
@@ -1716,10 +1716,11 @@ class WebviewActionRouter(private val project: Project) {
 
                 ApplicationManager.getApplication().invokeLater {
                     // 탐색기·검증기 대체 경로로 끝났다: 결과 표와 /implement 안내 없이 안내와 "다시 시도"만 보낸다
+                    // B-87 (다)-1c: chat·analyze_removed·analyze_incomplete는 청크와 같은 invokeLater 큐로 보낸다(ResultMessageSender)
+                    val resultSender = ResultMessageSender(BridgeResultSink(bridge))
                     if (result.incomplete) {
-                        bridge.sendMessage("chat", "", messageId)
-                        bridge.sendMessage(
-                            "analyze_incomplete",
+                        resultSender.finishIncomplete(
+                            messageId,
                             com.google.gson.Gson().toJson(
                                 buildMap<String, String> {
                                     put("requirement", result.retryRequirement ?: initialRequirement)
@@ -1728,11 +1729,11 @@ class WebviewActionRouter(private val project: Project) {
                                         put("retryKey", net.ib.ixpert.ops.wuwagent.agent.clarify.IncompleteAnalysisStore.put(rawInput, inMemoryClarifyIntent))
                                     }
                                 }
-                            ),
-                            messageId
+                            )
                         )
                         return@invokeLater
                     }
+                    var resultExtraText: String? = null
                     if (result.targetFiles.isNotEmpty()) {
                         var extraText = ""
                         
@@ -1761,11 +1762,10 @@ class WebviewActionRouter(private val project: Project) {
                         }
                         // 답으로 해소된 항목의 ℹ️ 안내는 분석 요약의 경고 자리(RequirementAnalysisPipeline)에서 한 번만 보인다(B-79)
                         extraText += "\n\n---\n**" + net.ib.ixpert.ops.wuwagent.agent.ClaimedFieldCheck.implementHint(result.confirmItems) + "**"
-                        bridge.sendMessageChunk(messageId, extraText)
+                        resultExtraText = extraText
                     }
-                    bridge.sendMessage("chat", "", messageId) // 스트리밍 종료 신호
-                    // 스트리밍이 끝난 뒤 빠진 후보 목록을 별도 메시지로 보낸다(마크다운 출력은 바꾸지 않는다). 목록이 비었거나 없으면 보내지 않는다.
-                    RemovedCandidatesMessages.analyzeRemovedPayload(result.removedCandidates)?.let { bridge.sendMessage("analyze_removed", it, messageId) }
+                    // 추가 본문 청크 → chat(스트리밍 종료 신호) → analyze_removed 순서를 지킨다. 빠진 후보 목록은 마크다운 출력을 바꾸지 않는 별도 메시지이고, 목록이 비었거나 없으면 보내지 않는다.
+                    resultSender.finishResult(messageId, resultExtraText, RemovedCandidatesMessages.analyzeRemovedPayload(result.removedCandidates))
                 }
             } catch (e: Exception) {
                 logger.error("RequirementAnalysisPipeline Error", e)

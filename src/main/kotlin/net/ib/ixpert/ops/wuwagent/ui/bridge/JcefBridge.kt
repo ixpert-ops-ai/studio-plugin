@@ -67,7 +67,8 @@ class JcefBridge(private val project: Project) {
         )
         val jsonString = gson.toJson(payload)
         val script = "window.postMessage($jsonString, '*');"
-        // ✅ invokeLater로 EDT 큐에 삽입 → sendMessage와 동일한 큐 → 순서 보장
+        // invokeLater로 EDT 큐 뒤에 넣는다. 주의: sendMessage는 큐를 쓰지 않고 호출한 스레드에서 즉시 실행하므로 이 함수 다음에 sendMessage를 부르면
+        // 그 메시지가 이 청크보다 먼저 웹뷰에 도착한다. 청크 뒤에 오는 chat 등은 같은 invokeLater 큐로 보낸다(ResultMessageSender, B-87 다-1c).
         ApplicationManager.getApplication().invokeLater {
             browser?.cefBrowser?.executeJavaScript(script, browser?.cefBrowser?.url, 0)
         }

@@ -72,11 +72,25 @@ class RemovedCandidatesMessagesTest {
     @Test
     fun m5_routerSendsTheListAfterTheStreamEndsAndRepliesWithTheRequestId() {
         val router = File("src/main/kotlin/net/ib/ixpert/ops/wuwagent/action/WebviewActionRouter.kt").readText()
-        val analyze = router.substringAfter("private fun executeAnalyzePipeline(")
-        val end = analyze.indexOf("""bridge.sendMessage("chat", "", messageId)""")
-        val removed = analyze.indexOf("""bridge.sendMessage("analyze_removed", it, messageId)""")
+        // B-87 다-1c: chat·analyze_removed 송신은 ResultMessageSender로 옮겼다. 라우터는 그 함수를 부르고 직접 보내지 않는다.
+        val afterStart = router.substringAfter("private fun executeAnalyzePipeline(")
+        val nextFun = Regex("\\n    (private |internal )?fun ").find(afterStart)?.range?.first ?: afterStart.length
+        val analyze = afterStart.substring(0, nextFun)
+        assertTrue("결과 송신은 resultSender.finishResult를 거친다", analyze.contains("resultSender.finishResult("))
+        assertFalse("라우터가 chat을 직접 보내지 않는다", analyze.contains("""bridge.sendMessage("chat""""))
+        assertFalse("라우터가 analyze_removed를 직접 보내지 않는다", analyze.contains("""bridge.sendMessage("analyze_removed""""))
+
+        val sender = File("src/main/kotlin/net/ib/ixpert/ops/wuwagent/action/ResultMessageSender.kt").readText()
+        val result = sender.substringAfter("fun finishResult(").substringBefore("fun finishIncomplete(")
+        val resultBlock = result.substringAfter("schedule {")
+        val end = resultBlock.indexOf("""sink.sendMessage("chat"""")
+        val removed = resultBlock.indexOf("""sink.sendMessage("analyze_removed"""")
         assertTrue("스트리밍 종료 신호가 있어야 한다", end >= 0)
-        assertTrue("analyze_removed는 종료 신호 뒤에 보낸다", removed > end)
+        assertTrue("analyze_removed는 종료 신호 뒤에 보낸다(같은 invokeLater 블록)", removed > end)
+        val incomplete = sender.substringAfter("fun finishIncomplete(").substringBefore("fun finishImplement(").substringAfter("schedule {")
+        val incChat = incomplete.indexOf("""sink.sendMessage("chat"""")
+        val incDone = incomplete.indexOf("""sink.sendMessage("analyze_incomplete"""")
+        assertTrue("analyze_incomplete는 chat 뒤, 같은 invokeLater 블록", incChat in 0 until incDone)
         assertTrue(router.contains("""payload["requestId"]"""))
         assertTrue(router.contains("""bridge.sendMessage("analyze_restore", RemovedCandidatesMessages.restoreReplyPayload(outcome), messageId)"""))
     }

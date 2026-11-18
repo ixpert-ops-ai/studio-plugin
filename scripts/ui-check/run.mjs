@@ -1062,6 +1062,24 @@ try {
     !!r60 && !!r61 && r60.info.state === 'canceled' && r60.info.text.includes('확인을 취소했습니다') && r61.info.state === 'stopped' && r61.info.text.includes('정지를 요청했습니다')
     && r60.info.textInputs === 0 && r60.info.confirmBtn === 0 && r61.info.textInputs === 0 && r61.info.confirmBtn === 0 && r60.stop === 0 && r61.stop === 0, JSON.stringify({ r60, r61 }));
 
+  // 63) B-87 다-1c: 결과가 chat(스트리밍 종료 신호) → analyze_removed 순서로 끝나면 정지 버튼이 0개이고 저장된 결과 메시지는 subType=chat, isStreaming=false다
+  //     (백엔드는 이 순서로 보내도록 ResultMessageSender가 보장한다. 청크가 chat 뒤에 늦게 오는 경우의 웹뷰 방어는 이번 범위가 아니다.)
+  await loadChat('chat_b87g', [{ id: 'u63', role: 'user', content: 'B-87 다-1c 결과 뒤 정지 버튼' }, { id: 'a63', role: 'ai', content: '준비' }]);
+  await sleep(500);
+  await post({ type: 'ai_message', subType: 'analyze_start', messageId: 'analyze_b87g', content: '분석을 시작합니다...' });
+  await post({ type: 'ai_message', subType: 'task_chunk', messageId: 'analyze_b87g', content: '### 요구사항 분석 요약\n\n결과 본문\n', isFirst: true });
+  await sleep(300);
+  const during63 = await stopCount();
+  await post({ type: 'ai_message', subType: 'task_chunk', messageId: 'analyze_b87g', content: '\n---\n**/implement 안내**' });
+  await post({ type: 'ai_message', subType: 'chat', messageId: 'analyze_b87g', content: '' });
+  await post({ type: 'ai_message', subType: 'analyze_removed', messageId: 'analyze_b87g', content: JSON.stringify({ candidates: [{ path: 'a/B.java', source: 'STAGE3', reason: '시험' }] }) });
+  await sleep(600);
+  const stop63 = await stopCount();
+  const saved63 = await lastSaved('analyze_b87g');
+  const m63 = saved63 ? JSON.parse(saved63).find(m => m.id === 'analyze_b87g') : null;
+  record(63, '결과 뒤 정지 버튼: 스트리밍 중에는 정지 버튼 1개, chat → analyze_removed 순서로 끝나면 0개이고 저장된 결과 메시지는 subType=chat·isStreaming=false',
+    during63 === 1 && stop63 === 0 && !!m63 && m63.subType === 'chat' && m63.isStreaming === false, JSON.stringify({ during63, stop63, saved: m63 && { subType: m63.subType, isStreaming: m63.isStreaming, isLoading: m63.isLoading } }));
+
   const errors = await evaluate(`window.__errors || null`);
   fs.writeFileSync(OUT + '/results.json', JSON.stringify({ results, observations, shots, clicks, errors }, null, 1));
   const md = ['| # | 항목 | 결과 | 근거 |', '|---|---|---|---|', ...results.map(r => `| ${r.id} | ${r.item} | ${r.ok ? '됨' : '**안 됨**'} | ${String(r.evidence).replace(/\|/g, '\\|').slice(0, 300)} |`)].join('\n');
