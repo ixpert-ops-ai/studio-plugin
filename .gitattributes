@@ -1,2 +1,2 @@
 src/test/resources/b84/*.txt eol=lf
-scripts/baseline/*.sh eol=lf
+*.sh text eol=lf
