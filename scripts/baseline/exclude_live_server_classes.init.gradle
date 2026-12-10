@@ -1,0 +1,23 @@
+// m84 기준 실행: 실 서버(vLLM)를 호출하는 시험 클래스 14개를 제외하고 전체 시험을 돌린다.
+// 저장소 빌드 파일은 수정하지 않고 `./gradlew.bat test -I scripts/baseline/exclude_live_server_classes.init.gradle`로만 적용한다.
+// 제외 근거: src/test grep(서버 주소 문자열, PipelineE2ETestVllmClient, OpenAIClient()). 2026-10-13 작성본과 같은 목록이다.
+allprojects {
+    tasks.withType(Test).configureEach {
+        filter {
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.AgenticExplorationPilotTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.AgenticSeedSelectorBenchmarkTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.IntegrationAnalyzeTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.LlmDomainExtractionBenchmarkTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.PipelineE2ETest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.VllmToolCallPilotTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.ClarifyBaselineTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.PipelineBaselineTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.completeness.ApcPilotHarnessTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.completeness.Scenario7E2ETest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.completeness.Stage3TokenMeasurementTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.completeness.TokenMeasurementTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.stage0.E2EPipelineIntegrationTest"
+            excludeTestsMatching "net.ib.ixpert.ops.wuwagent.agent.integration.IntegrationPipelineTest"
+        }
+    }
+}

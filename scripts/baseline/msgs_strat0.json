@@ -1,0 +1,217 @@
+{
+ "total": 876,
+ "skipped": 30,
+ "failed": 42,
+ "failures": {
+  "net.ib.ixpert.ops.wuwagent.agent.clarify.Stage0GraphScannerTest#testInvariant_LocalNameMatchingAndCrossValidationPromotion": {
+   "type": "java.lang.AssertionError",
+   "message": "java.lang.AssertionError: OrderDao.java는 관계 전파로 HIGH_CONFIDENCE여야 함",
+   "at": "at net.ib.ixpert.ops.wuwagent.agent.clarify.Stage0GraphScannerTest.testInvariant_LocalNameMatchingAndCrossValidationPromotion(Stage0GraphScannerTest.kt:334)"
+  },
+  "net.ib.ixpert.ops.wuwagent.agent.completeness.RequirementPipelineHardLimitTest#testHardLimitBoundary": {
+   "type": "java.lang.AssertionError",
+   "message": "java.lang.AssertionError: N=201 should throw Hard Limit exception.",
+   "at": "at net.ib.ixpert.ops.wuwagent.agent.completeness.RequirementPipelineHardLimitTest$testHardLimitBoundary$1.invokeSuspend(RequirementPipelineHardLimitTest.kt:82)"
+  },
+  "net.ib.ixpert.ops.wuwagent.agent.Phase2aVerificationTest#testVerification1_ProjectSummaryFormatterOutput": {
+   "type": "java.lang.AssertionError",
+   "message": "java.lang.AssertionError",
+   "at": "at net.ib.ixpert.ops.wuwagent.agent.Phase2aVerificationTest.testVerification1_ProjectSummaryFormatterOutput(Phase2aVerificationTest.kt:30)"
+  },
+  "net.ib.ixpert.ops.wuwagent.agent.PipelineGuardIntegrationTest#test guard is invoked without breaking pipeline": {
+   "type": "java.lang.AssertionError",
+   "message": "java.lang.AssertionError: OrderController should be present",
+   "at": "at net.ib.ixpert.ops.wuwagent.agent.PipelineGuardIntegrationTest$test guard is invoked without breaking pipeline$1.invokeSuspend(PipelineGuardIntegrationTest.kt:141)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.analyzer.CallRelationAnalyzerTest#testUsesTypeExtraction": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.analyzer.CallRelationAnalyzerTest#testEdgeCasesForAnyframe": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest#testServiceIdAnalyzer": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest#testVoChainAnalyzer": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest#testDependencyAndBizCallAnalyzers": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest#testDemAnalyzer": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest#testRelevanceFilterAndFormatterIntegration": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainDictionaryTest#testPartialMatchLengthCheck": {
+   "type": "java.lang.AssertionError",
+   "message": "java.lang.AssertionError",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainDictionaryTest.testPartialMatchLengthCheck(DomainDictionaryTest.kt:53)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GraphExpanderGateTest#test Gate 1 - ISM expansion simulates 503 nodes": {
+   "type": "com.fasterxml.jackson.databind.exc.ValueInstantiationException",
+   "message": "com.fasterxml.jackson.databind.exc.ValueInstantiationException: Cannot construct instance of `net.ib.ixpert.ops.wuwagent.service.metagraph.model.FileNode`, problem: Should never call `set()` on setterless property ('methodNames')\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 57, column: 5] (through reference chain: net.ib.ixpert.ops.wuwagent.service.metagra",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GraphExpanderGateTest.test Gate 1 - ISM expansion simulates 503 nodes(GraphExpanderGateTest.kt:70)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest#testPathNormalizationAndMerge": {
+   "type": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError",
+   "message": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError: Error reading project graph file: Cannot invoke &quot;com.intellij.openapi.application.Application.getService(java.lang.Class)&quot; because the return value of &quot;com.intellij.openapi.application.ApplicationManager.getApplication()&quot; is null",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest.testPathNormalizationAndMerge(MultiModuleGraphTest.kt:146)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest#testSelectiveModuleLoading": {
+   "type": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError",
+   "message": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError: Error reading project graph file: Cannot invoke &quot;com.intellij.openapi.application.Application.getService(java.lang.Class)&quot; because the return value of &quot;com.intellij.openapi.application.ApplicationManager.getApplication()&quot; is null",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest.testSelectiveModuleLoading(MultiModuleGraphTest.kt:339)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest#testLoadingPerformanceEightModules": {
+   "type": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError",
+   "message": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError: Error reading project graph file: Cannot invoke &quot;com.intellij.openapi.application.Application.getService(java.lang.Class)&quot; because the return value of &quot;com.intellij.openapi.application.ApplicationManager.getApplication()&quot; is null",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest.testLoadingPerformanceEightModules(MultiModuleGraphTest.kt:516)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest#testGracefulDegradation": {
+   "type": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError",
+   "message": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError: Error reading project graph file: Cannot invoke &quot;com.intellij.openapi.application.Application.getService(java.lang.Class)&quot; because the return value of &quot;com.intellij.openapi.application.ApplicationManager.getApplication()&quot; is null",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest.testGracefulDegradation(MultiModuleGraphTest.kt:219)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest#testRelevanceFilterStage0ModuleSelection": {
+   "type": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError",
+   "message": "com.intellij.testFramework.TestLoggerFactory$TestLoggerAssertionError: Error reading project graph file: Cannot invoke &quot;com.intellij.openapi.application.Application.getService(java.lang.Class)&quot; because the return value of &quot;com.intellij.openapi.application.ApplicationManager.getApplication()&quot; is null",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.MultiModuleGraphTest.testRelevanceFilterStage0ModuleSelection(MultiModuleGraphTest.kt:443)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testClassSkeleton_ToPromptText": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testExtract_LargeServiceFile": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testCalculateMatchScore_HighMatch": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testSplitCamelCase_Short": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testCalculateMatchScore_NoMatch": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testExtractKeywords_Empty": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testSplitCamelCase_AllCaps": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testExtractKeywords_English": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testExtractKeywords_Korean": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testCalculateMatchScore_EmptyKeywords": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testSplitCamelCase_Standard": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.PsiMethodExtractorTest#testExtract_AnnotationsIncluded": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.TestFileMapperTest#testResolve_KotlinFile": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.TestFileMapperTest#testResolve_JavaController": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.TestFileMapperTest#testResolve_UnmappablePath": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.TestFileMapperTest#testResolve_ClassNameExtraction": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.TestFileMapperTest#testResolve_JavaServiceImpl": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.TestFileMapperTest#testResolve_NestedPackage": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": "at net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.AnyframeVerificationTest.tearDown(AnyframeVerificationTest.kt:22)"
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.SpringAnnotationResolverLocalNameTest#testExtractionDeterminism": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.SpringAnnotationResolverLocalNameTest#testBoilerplateFiltering": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.SpringAnnotationResolverLocalNameTest#testExplicitLocalNameAnnotation": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.SpringAnnotationResolverLocalNameTest#testCleanJavadocPhraseExtraction": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.SpringAnnotationResolverLocalNameTest#testSingleLineCommentExtraction": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  },
+  "net.ib.ixpert.ops.wuwagent.service.metagraph.SpringAnnotationResolverLocalNameTest#testMessyLongJavadocNoiseFiltering": {
+   "type": "java.lang.Error",
+   "message": "java.lang.Error: java.lang.NullPointerException",
+   "at": ""
+  }
+ }
+}
