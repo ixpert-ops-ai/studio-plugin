@@ -8,6 +8,7 @@ import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.Discovery
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DiscoveryMetadata
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DiscoveryResult
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainExtractor
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.ExpansionStep
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GraphExpander
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.RelevanceScorer
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.ScoredFile
@@ -28,7 +29,8 @@ import java.io.PrintStream
  * 프로퍼티가 없으면 모든 시험이 Assume으로 건너뛴다(기준 실행의 결과를 바꾸지 않는다).
  *  - 순위 1건:  -Dllm0.graph=<project-graph.json> (-Dllm0.srFile=<UTF-8 텍스트> | -Dllm0.sr=<문장>) [-Dllm0.seeds=A,B] [-Dllm0.limit=30] [-Dllm0.out=<결과 JSON>]
  *  - 결정성:    위와 같은 프로퍼티로 같은 입력을 3회 돌려 결과 바이트가 같은지 본다.
- *  - 시나리오:  -Dllm0.measure=true [-Dllm0.measureOut=<폴더>] → 평가 시나리오(MeasureB83Test와 같은 집합)를 (a) 자동 시드 (b) 정답 클래스 시드로 잰다.
+ *  - 시나리오:  -Dllm0.measure=true [-Dllm0.measureOut=<폴더>] → 평가 시나리오(MeasureB83Test와 같은 집합)를 (a) 자동 시드 (b) 정답 클래스 시드
+ *              (c) 진입점 정답 1개 시드로 재고, (d) (a)에서 놓친 필수 정답의 원인을 분류한다(summary.json의 misses).
  */
 class Llm0RankRunner {
 
@@ -52,7 +54,10 @@ class Llm0RankRunner {
             try { return block() } finally { System.setOut(old) }
         }
 
-        class Ranked(val seed: SeedSelectionResult, val seedMode: String, val missingSeeds: List<String>, val expandedCount: Int, val scored: List<ScoredFile>, val discovery: DiscoveryResult)
+        class Ranked(
+            val seed: SeedSelectionResult, val seedMode: String, val missingSeeds: List<String>, val expandedCount: Int,
+            val scored: List<ScoredFile>, val discovery: DiscoveryResult, val expanded: Map<String, ExpansionStep>
+        )
 
         fun rank(graph: ProjectGraph, srRaw: String, givenSeeds: List<String>? = null, limit: Int = 30): Ranked = quiet {
             val sr = srRaw.trim()
@@ -71,7 +76,12 @@ class Llm0RankRunner {
                     llmTokensUsed = 0, expansionTrace = expanded, reasoning = seed.reasoning, usedFallback = seed.usedFallback
                 )
             )
-            Ranked(seed, if (givenSeeds.isNullOrEmpty()) "auto" else "given", missing, expanded.size, scored, discovery)
+            Ranked(seed, if (givenSeeds.isNullOrEmpty()) "auto" else "given", missing, expanded.size, scored, discovery, expanded)
+        }
+
+        /** 확장 후보 전부의 점수와 순위(점수 하한·개수 제한 없이). 상위 30에서 빠진 후보가 점수 미달인지 개수 밖인지 가리는 진단용. */
+        fun scoreAll(graph: ProjectGraph, srRaw: String, r: Ranked): List<ScoredFile> = quiet {
+            RelevanceScorer(graph, fileLimit = Int.MAX_VALUE, minScore = Int.MIN_VALUE).scoreAndFilter(srRaw.trim(), r.expanded, r.seed)
         }
 
         /** 시드마다 요구사항의 어떤 낱말이 이름·한글명·주석에 닿았는지(참고용 재계산. 선정 점수 자체는 heuristicSeeds가 정한다). */
@@ -209,6 +219,93 @@ class Llm0RankRunner {
         return if (file.endsWith(".java") || file.endsWith(".kt")) file.substringBeforeLast('.') else file
     }
 
+    /** 정답이 가리키는 그래프 노드(완전 일치 기준). 이름이 같은 노드가 여럿이면 모두(경로순). */
+    private class GtNode(val path: String, val isResource: Boolean, val kind: String, val layer: String)
+
+    private fun resolveGt(g: ProjectGraph, gt: EvalGt): List<GtNode> =
+        (g.files.values.filter { exactMatch(gt, it.path) }.map { GtNode(it.path, false, it.fileType.name, it.layer.name) } +
+            g.resourceNodes.filter { exactMatch(gt, it.path) }.map { GtNode(it.path, true, it.type.name, it.layer) })
+            .sortedBy { it.path }
+
+    /** 진입점 우선순위: Controller → 화면(JSP·JS) → Service → 그 밖의 업무 계층 → 데이터 접근 → Mapper XML → 나머지. */
+    private fun entryRank(n: GtNode): Int = when {
+        !n.isResource && (n.kind == "CONTROLLER" || n.kind == "REST_CONTROLLER") -> 0
+        n.isResource && (n.kind == "VIEW" || n.kind == "SCRIPT") -> 1
+        !n.isResource && n.kind == "SERVICE" -> 2
+        !n.isResource && (n.layer == "BUSINESS" || n.layer == "SERVICE" || n.kind == "BIZ") -> 3
+        !n.isResource && (n.kind == "REPOSITORY" || n.kind == "MAPPER" || n.layer == "PERSISTENCE" || n.layer == "DATA") -> 4
+        n.isResource && n.kind == "MYBATIS_MAPPER" -> 5
+        else -> 6
+    }
+
+    /** 무방향 그래프 거리(의존·피의존·타입 참조·자원 연결). 시드 해소는 GraphExpander와 같다(클래스 이름 첫 일치, 자원은 파일 이름). */
+    private fun distances(g: ProjectGraph, seeds: List<String>, limit: Int = 8): Map<String, Int> {
+        val adj = HashMap<String, MutableSet<String>>()
+        fun link(a: String, b: String) { adj.getOrPut(a) { LinkedHashSet() }.add(b); adj.getOrPut(b) { LinkedHashSet() }.add(a) }
+        for (f in g.files.values) for (o in f.dependsOn + f.dependedBy + (f.usesTypes ?: emptyList()) + (f.usedByTypes ?: emptyList())) link(f.path, o)
+        for (r in g.resourceNodes) for (o in r.linkedTo) link(r.path, o)
+        val start = seeds.mapNotNull { s ->
+            g.files.values.find { it.className == s }?.path ?: g.resourceNodes.find { it.path.substringAfterLast('/') == s || it.path == s }?.path
+        }
+        val dist = HashMap<String, Int>()
+        var frontier = start.distinct()
+        frontier.forEach { dist[it] = 0 }
+        var d = 0
+        while (frontier.isNotEmpty() && d < limit) {
+            d++
+            val next = ArrayList<String>()
+            for (p in frontier) for (q in adj[p] ?: emptySet()) if (q !in dist) { dist[q] = d; next.add(q) }
+            frontier = next
+        }
+        return dist
+    }
+
+    /**
+     * 자동 시드에서 상위 30에 못 든 필수 정답의 원인 분류(완전 일치 기준).
+     *  ① 그래프에 노드 없음  ② 확장으로 못 닿음(규칙 차단 / hop 초과 / 관계 없음)  ③ 후보였으나 점수로 잘림(점수 미달 / 30개 밖)
+     *  ④ 자원(JSP·JS·XML) 연결 끊김(연결 0 / 연결된 Java 미도달 / 화면 확장 조건 불충족)
+     */
+    private fun classifyMiss(g: ProjectGraph, sr: String, r: Llm0Rank.Ranked, all: List<ScoredFile>, gt: EvalGt): Map<String, Any?> {
+        val nodes = resolveGt(g, gt)
+        val base = linkedMapOf<String, Any?>("gt" to (gt.path ?: gt.name))
+        if (nodes.isEmpty()) return base + mapOf("category" to "1_NO_NODE", "detail" to "완전 일치 노드 없음")
+        val inExpanded = nodes.filter { it.path in r.expanded }
+        if (inExpanded.isNotEmpty()) {
+            val n = inExpanded.first()
+            val idx = all.indexOfFirst { it.path == n.path }
+            val sf = all.getOrNull(idx)
+            val step = r.expanded.getValue(n.path)
+            val detail = when {
+                sf == null -> "점수 단계에서 제외(점수 없음)"
+                sf.score < 55 -> "점수 미달(${sf.score} < 55)"
+                else -> "30개 밖(전체 ${idx + 1}위, 점수 ${sf.score})"
+            }
+            return base + mapOf("category" to "3_CUT_BY_SCORE", "detail" to detail, "node" to n.path,
+                "hop" to step.hop, "via" to step.via, "score" to sf?.score, "rankAll" to if (idx >= 0) idx + 1 else null)
+        }
+        val dist = distances(g, r.seed.seedClasses)
+        fun distOf(p: String) = dist[p]
+        if (nodes.all { it.isResource }) {
+            val n = nodes.first()
+            val res = g.resourceNodes.first { it.path == n.path }
+            val linkedReached = res.linkedTo.filter { it in r.expanded }
+            val detail = when {
+                res.linkedTo.isEmpty() -> "연결 0(linkedTo 없음, ${res.type})"
+                linkedReached.isEmpty() -> "연결된 Java ${res.linkedTo.size}개 모두 미도달(${res.type})"
+                else -> "연결된 Java 도달했으나 화면 확장 조건 불충족(${res.type}, frontendRelevant=${r.seed.frontendRelevant})"
+            }
+            return base + mapOf("category" to "4_RESOURCE_LINK", "detail" to detail, "node" to n.path, "distance" to distOf(n.path))
+        }
+        val java = nodes.filter { !it.isResource }.minByOrNull { distOf(it.path) ?: Int.MAX_VALUE }!!
+        val d = distOf(java.path)
+        val detail = when {
+            d == null -> "관계 없음(시드와 8단계 안에 연결 없음)"
+            d > 3 -> "hop 초과(거리 $d)"
+            else -> "규칙 차단(거리 $d: 도메인 필터·계층 규칙·인프라 컷)"
+        }
+        return base + mapOf("category" to "2_NOT_REACHED", "detail" to detail, "node" to java.path, "kind" to java.kind, "distance" to d)
+    }
+
     @Test
     fun measureScenarios() {
         Assume.assumeTrue("-Dllm0.measure=true일 때만 실행", prop("llm0.measure") == "true")
@@ -221,31 +318,51 @@ class Llm0RankRunner {
         outDir.mkdirs()
         val seen = HashSet<String>()
         val rows = mutableListOf<Map<String, Any?>>()
+        val misses = mutableListOf<Map<String, Any?>>()
         for (sc in EvalScenarios.loadAll().filter { seen.add(it.graphKey + "|" + it.sr) }) {
             val gts = sc.gtOrEmpty().filter { it.countsForRecall() }
             if (gts.isEmpty()) continue
             val g = graphOf(sc.graphKey)
-            for (mode in listOf("auto", "gt")) {
-                val seeds = if (mode == "gt") gts.map { seedNameOf(it) } else null
+            // (c) 진입점 1개: 그래프에 노드가 있는 정답 중 entryRank가 가장 앞선 것(같으면 시나리오의 정답 순서)
+            val entry = gts.mapIndexedNotNull { i, gt -> resolveGt(g, gt).minByOrNull { entryRank(it) }?.let { Triple(i, gt, it) } }
+                .minWithOrNull(compareBy({ entryRank(it.third) }, { it.first }))
+            for (mode in listOf("auto", "gt", "entry")) {
+                if (mode == "entry" && entry == null) continue
+                val seeds = when (mode) {
+                    "gt" -> gts.map { seedNameOf(it) }
+                    "entry" -> listOf(seedNameOf(entry!!.second))
+                    else -> null
+                }
+                // entry 모드의 적중은 시드로 준 정답을 뺀 나머지 필수 정답만 센다(잡음은 모든 정답 기준)
+                val targets = if (mode == "entry") gts.filter { it !== entry!!.second } else gts
                 val r = Llm0Rank.rank(g, sc.sr, seeds)
                 File(outDir, "${sc.id}_$mode.json").writeText(Llm0Rank.toJson(paths.getValue(sc.graphKey), g, sc.sr, r, head), Charsets.UTF_8)
                 val paths30 = r.scored.map { it.path }
                 val paths10 = paths30.take(10)
-                fun hits(list: List<String>, m: (EvalGt, String) -> Boolean) = gts.count { gt -> list.any { m(gt, it) } }
+                fun hits(list: List<String>, m: (EvalGt, String) -> Boolean) = targets.count { gt -> list.any { m(gt, it) } }
                 fun noise(m: (EvalGt, String) -> Boolean) = paths30.count { c -> gts.none { m(it, c) } }
                 val exact: (EvalGt, String) -> Boolean = { gt, c -> exactMatch(gt, c) }
                 val sub: (EvalGt, String) -> Boolean = { gt, c -> substringMatch(gt, c) }
                 val b83: (EvalGt, String) -> Boolean = { gt, c -> b83Match(sc, gt, c) }
                 rows.add(linkedMapOf(
                     "id" to sc.id, "graph" to sc.graphKey, "mode" to mode, "gtMatch" to sc.matchMode(), "required" to gts.size,
+                    "targets" to targets.size,
+                    "entry" to if (mode == "entry") linkedMapOf("gt" to (entry!!.second.path ?: entry.second.name), "node" to entry.third.path, "kind" to entry.third.kind) else null,
                     "seeds" to r.seed.seedClasses, "missingSeeds" to r.missingSeeds, "returned" to paths30.size,
                     "exact" to linkedMapOf("hit30" to hits(paths30, exact), "hit10" to hits(paths10, exact), "noise" to noise(exact)),
                     "substring" to linkedMapOf("hit30" to hits(paths30, sub), "hit10" to hits(paths10, sub), "noise" to noise(sub)),
                     "b83" to linkedMapOf("hit30" to hits(paths30, b83), "hit10" to hits(paths10, b83), "noise" to noise(b83))
                 ))
+                // (d) 자동 시드에서 놓친 필수 정답 분류
+                if (mode == "auto") {
+                    val all = Llm0Rank.scoreAll(g, sc.sr, r)
+                    for (gt in gts.filter { gt -> paths30.none { exactMatch(gt, it) } }) {
+                        misses.add(linkedMapOf<String, Any?>("id" to sc.id, "graph" to sc.graphKey) + classifyMiss(g, sc.sr, r, all, gt))
+                    }
+                }
             }
         }
         val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create()
-        File(outDir, "summary.json").writeText(gson.toJson(linkedMapOf("schema" to "llm0-measure/1", "head" to head, "rows" to rows)) + "\n", Charsets.UTF_8)
+        File(outDir, "summary.json").writeText(gson.toJson(linkedMapOf("schema" to "llm0-measure/2", "head" to head, "rows" to rows, "misses" to misses)) + "\n", Charsets.UTF_8)
     }
 }
