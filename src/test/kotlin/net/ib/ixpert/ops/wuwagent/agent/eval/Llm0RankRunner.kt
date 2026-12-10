@@ -13,6 +13,8 @@ import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GraphExpa
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.RelevanceScorer
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.ScoredFile
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.SeedSelectionResult
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.calculateInfrastructureThreshold
+import net.ib.ixpert.ops.wuwagent.service.metagraph.model.FileNode
 import net.ib.ixpert.ops.wuwagent.service.metagraph.model.ProjectGraph
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assume
@@ -79,9 +81,28 @@ class Llm0RankRunner {
             Ranked(seed, if (givenSeeds.isNullOrEmpty()) "auto" else "given", missing, expanded.size, scored, discovery, expanded)
         }
 
-        /** 확장 후보 전부의 점수와 순위(점수 하한·개수 제한 없이). 상위 30에서 빠진 후보가 점수 미달인지 개수 밖인지 가리는 진단용. */
-        fun scoreAll(graph: ProjectGraph, srRaw: String, r: Ranked): List<ScoredFile> = quiet {
-            RelevanceScorer(graph, fileLimit = Int.MAX_VALUE, minScore = Int.MIN_VALUE).scoreAndFilter(srRaw.trim(), r.expanded, r.seed)
+        /** block의 표준 출력을 버리지 않고 문자열로 돌려준다(진단용). */
+        fun <T> captured(block: () -> T): Pair<T, String> {
+            val old = System.out
+            val buf = ByteArrayOutputStream()
+            System.setOut(PrintStream(buf, true, "UTF-8"))
+            try { return block() to buf.toString("UTF-8") } finally { System.setOut(old) }
+        }
+
+        /**
+         * 확장 후보 전부의 점수와 순위(점수 하한·개수 제한 없이). 상위 30에서 빠진 후보가 점수 미달인지 개수 밖인지 가리는 진단용.
+         * 두 번째 값: 클래스 이름 → 점수기의 항목별 분해 줄([SCORE-DIAG], RelevanceScorer가 출력).
+         */
+        fun scoreAll(graph: ProjectGraph, srRaw: String, r: Ranked): Pair<List<ScoredFile>, Map<String, String>> {
+            val (list, out) = captured {
+                RelevanceScorer(graph, fileLimit = Int.MAX_VALUE, minScore = Int.MIN_VALUE).scoreAndFilter(srRaw.trim(), r.expanded, r.seed)
+            }
+            val diag = LinkedHashMap<String, String>()
+            for (line in out.lineSequence()) if (line.startsWith("[SCORE-DIAG] ")) {
+                val rest = line.removePrefix("[SCORE-DIAG] ")
+                diag[rest.substringBefore(' ')] = rest.substringAfter(' ')
+            }
+            return list to diag
         }
 
         /** 시드마다 요구사항의 어떤 낱말이 이름·한글명·주석에 닿았는지(참고용 재계산. 선정 점수 자체는 heuristicSeeds가 정한다). */
@@ -265,7 +286,42 @@ class Llm0RankRunner {
      *  ① 그래프에 노드 없음  ② 확장으로 못 닿음(규칙 차단 / hop 초과 / 관계 없음)  ③ 후보였으나 점수로 잘림(점수 미달 / 30개 밖)
      *  ④ 자원(JSP·JS·XML) 연결 끊김(연결 0 / 연결된 Java 미도달 / 화면 확장 조건 불충족)
      */
-    private fun classifyMiss(g: ProjectGraph, sr: String, r: Llm0Rank.Ranked, all: List<ScoredFile>, gt: EvalGt): Map<String, Any?> {
+    /** GraphExpander.isGodService와 같은 판정(하향 데이터 접근 의존 > 5). private이라 진단용으로 옮겨 적었다. */
+    private fun isGodServiceLike(g: ProjectGraph, n: FileNode): Boolean {
+        val isService = n.fileType.name == "SERVICE" || n.className.endsWith("ServiceImpl") || n.className.endsWith("Service")
+        if (!isService) return false
+        return n.dependsOn.count { p ->
+            val d = g.files[p]
+            if (d != null) d.fileType.name == "REPOSITORY" || d.fileType.name == "DATA_ACCESS" || d.className.endsWith("Dao") || d.className.endsWith("DaoImpl") ||
+                d.className.endsWith("Mapper") || d.className.endsWith("DEM") || d.className.endsWith("DQM")
+            else p.endsWith("Dao") || p.endsWith("Mapper") || p.endsWith("DEM") || p.endsWith("DQM")
+        } > 5
+    }
+
+    /** 확장 결과에 든 이웃 중 정답 노드와 간선이 있는 것과, 그 간선에 걸리는 확장 조건 값(도메인·인프라·God Service). */
+    private fun blockedNeighbors(g: ProjectGraph, r: Llm0Rank.Ranked, target: String): List<Map<String, Any?>> {
+        val dx = DomainExtractor(g.files)
+        val infraThreshold = calculateInfrastructureThreshold(g.files.values, 90, 3)
+        val seedDomains = r.seed.seedClasses.mapNotNull { c -> g.files.values.find { it.className == c }?.let { dx.getDomain(it.path) } }.toSortedSet()
+        val t = g.files[target] ?: return emptyList()
+        val tInfra = t.dependedBy.size + (t.usedByTypes?.size ?: 0)
+        return r.expanded.entries.sortedBy { it.key }.mapNotNull { (p, step) ->
+            val v = g.files[p] ?: return@mapNotNull null
+            val edges = buildList {
+                if (target in v.dependsOn) add("DEPENDS_ON")
+                if (target in v.dependedBy) add("DEPENDED_BY")
+                if (target in (v.usesTypes ?: emptyList())) add("USES_TYPE")
+                if (target in (v.usedByTypes ?: emptyList())) add("USED_BY_TYPE")
+            }
+            if (edges.isEmpty()) null else linkedMapOf(
+                "neighbor" to p, "neighborType" to v.fileType.name, "neighborHop" to step.hop, "neighborVia" to step.via, "edges" to edges,
+                "targetType" to t.fileType.name, "targetDomain" to dx.getDomain(target), "neighborDomain" to dx.getDomain(p), "seedDomains" to seedDomains,
+                "targetInfra" to "$tInfra/$infraThreshold", "neighborGodService" to isGodServiceLike(g, v)
+            )
+        }
+    }
+
+    private fun classifyMiss(g: ProjectGraph, sr: String, r: Llm0Rank.Ranked, all: List<ScoredFile>, diag: Map<String, String>, gt: EvalGt): Map<String, Any?> {
         val nodes = resolveGt(g, gt)
         val base = linkedMapOf<String, Any?>("gt" to (gt.path ?: gt.name))
         if (nodes.isEmpty()) return base + mapOf("category" to "1_NO_NODE", "detail" to "완전 일치 노드 없음")
@@ -280,8 +336,11 @@ class Llm0RankRunner {
                 sf.score < 55 -> "점수 미달(${sf.score} < 55)"
                 else -> "30개 밖(전체 ${idx + 1}위, 점수 ${sf.score})"
             }
+            val cls = g.files[n.path]?.className
             return base + mapOf("category" to "3_CUT_BY_SCORE", "detail" to detail, "node" to n.path,
-                "hop" to step.hop, "via" to step.via, "score" to sf?.score, "rankAll" to if (idx >= 0) idx + 1 else null)
+                "hop" to step.hop, "via" to step.via, "from" to step.from, "score" to sf?.score, "rankAll" to if (idx >= 0) idx + 1 else null,
+                "protection" to sf?.protectionReason, "protectedAhead" to if (idx > 0) all.take(idx).count { it.isProtected } else 0,
+                "scoreDiag" to cls?.let { diag[it] })
         }
         val dist = distances(g, r.seed.seedClasses)
         fun distOf(p: String) = dist[p]
@@ -303,7 +362,8 @@ class Llm0RankRunner {
             d > 3 -> "hop 초과(거리 $d)"
             else -> "규칙 차단(거리 $d: 도메인 필터·계층 규칙·인프라 컷)"
         }
-        return base + mapOf("category" to "2_NOT_REACHED", "detail" to detail, "node" to java.path, "kind" to java.kind, "distance" to d)
+        return base + mapOf("category" to "2_NOT_REACHED", "detail" to detail, "node" to java.path, "kind" to java.kind, "distance" to d,
+            "neighbors" to blockedNeighbors(g, r, java.path))
     }
 
     @Test
@@ -355,9 +415,9 @@ class Llm0RankRunner {
                 ))
                 // (d) 자동 시드에서 놓친 필수 정답 분류
                 if (mode == "auto") {
-                    val all = Llm0Rank.scoreAll(g, sc.sr, r)
+                    val (all, diag) = Llm0Rank.scoreAll(g, sc.sr, r)
                     for (gt in gts.filter { gt -> paths30.none { exactMatch(gt, it) } }) {
-                        misses.add(linkedMapOf<String, Any?>("id" to sc.id, "graph" to sc.graphKey) + classifyMiss(g, sc.sr, r, all, gt))
+                        misses.add(linkedMapOf<String, Any?>("id" to sc.id, "graph" to sc.graphKey) + classifyMiss(g, sc.sr, r, all, diag, gt))
                     }
                 }
             }
