@@ -17,6 +17,7 @@ import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.calculate
 import net.ib.ixpert.ops.wuwagent.service.metagraph.model.FileNode
 import net.ib.ixpert.ops.wuwagent.service.metagraph.model.ProjectGraph
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
 import java.io.ByteArrayOutputStream
@@ -103,6 +104,55 @@ class Llm0RankRunner {
                 diag[rest.substringBefore(' ')] = rest.substringAfter(' ')
             }
             return list to diag
+        }
+
+        /**
+         * P1 모의(운영 코드는 바꾸지 않는다): RelevanceScorer의 "DEM/DQM → 호출 BIZ 2등급 승급"(RelevanceScorer.kt:446-462)을
+         * 호출 BIZ가 [sharedBizThreshold]개를 넘는 공용 DEM에서는 하지 않았다고 보고 다시 정렬한다.
+         *  - 승급 사실은 점수기 로그("Promoted caller BIZ X ... for protected DEM Y")로 정확히 찾는다.
+         *  - 같은 BIZ가 시드 SVCImpl의 직접 의존이면(:482-498 승급 대상) 보호를 유지한다.
+         *  - 정렬 기준은 운영과 같다(:545-549: 보호 등급 → 점수 내림 → hop → 시드 이름 낱말 일치 → riskScore). 보호를 푼 BIZ는 4등급.
+         * [sharedBizThreshold]가 Int.MAX_VALUE면 아무것도 풀지 않으므로 결과가 운영 상위 [limit]과 같아야 한다(재현 확인용).
+         */
+        class P1Result(val top: List<ScoredFile>, val demoted: List<String>, val sharedDems: Int)
+
+        fun rankP1(graph: ProjectGraph, srRaw: String, r: Ranked, sharedBizThreshold: Int, limit: Int = 30): P1Result {
+            val (full, out) = captured {
+                RelevanceScorer(graph, fileLimit = Int.MAX_VALUE, minScore = 55).scoreAndFilter(srRaw.trim(), r.expanded, r.seed)
+            }
+            val promo = Regex("CONTRACT PAIR: Promoted caller BIZ (\\S+) to Tier 2 for protected DEM (\\S+)")
+            val demByBiz = LinkedHashMap<String, String>()
+            for (m in promo.findAll(out)) demByBiz.putIfAbsent(m.groupValues[1], m.groupValues[2])
+            fun bizCallers(demClass: String): Int {
+                val dem = graph.files.values.firstOrNull { it.className == demClass } ?: return 0
+                return dem.dependedBy.count { it.endsWith("BIZ.java") }
+            }
+            val seedSvcImplDeps = r.seed.seedClasses.filter { it.endsWith("SVCImpl") }
+                .flatMap { c -> graph.files.values.filter { it.className == c }.flatMap { it.dependsOn } }.toSet()
+            val demoted = ArrayList<String>()
+            val adjusted = full.map { sf ->
+                val dem = demByBiz[sf.className]
+                if (sf.protectionReason == "Seed Direct Dependency" && dem != null && bizCallers(dem) > sharedBizThreshold && sf.path !in seedSvcImplDeps) {
+                    demoted.add(sf.className)
+                    sf.copy(isProtected = false, protectionReason = null)
+                } else sf
+            }
+            fun tier(p: String?) = when (p) {
+                "Seed Class", "Judge Pick", "Frontend Hint" -> 1
+                "Seed Direct Dependency", "Resource Reverse Link" -> 2
+                "Frontend Resource" -> 3
+                else -> 4
+            }
+            fun tokens(path: String) = Regex("(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[^a-zA-Z0-9]+")
+                .split(path.substringAfterLast('/').substringBeforeLast('.')).map { it.lowercase() }.filter { it.length >= 2 }
+            val seedTokens = adjusted.filter { tier(it.protectionReason) == 1 }.flatMap { tokens(it.path) }.toSet()
+            val top = adjusted.sortedWith(compareBy<ScoredFile> { tier(it.protectionReason) }
+                .thenByDescending { it.score }
+                .thenBy { it.hopDistance }
+                .thenByDescending { sf -> tokens(sf.path).count { it in seedTokens } }
+                .thenBy { graph.files[it.path]?.riskAssessment?.riskScore ?: 0 })
+                .take(limit)
+            return P1Result(top, demoted, demByBiz.values.distinct().count { bizCallers(it) > sharedBizThreshold })
         }
 
         /** 시드마다 요구사항의 어떤 낱말이 이름·한글명·주석에 닿았는지(참고용 재계산. 선정 점수 자체는 heuristicSeeds가 정한다). */
@@ -379,6 +429,8 @@ class Llm0RankRunner {
         val seen = HashSet<String>()
         val rows = mutableListOf<Map<String, Any?>>()
         val misses = mutableListOf<Map<String, Any?>>()
+        val p1Thresholds = prop("llm0.p1")?.split(",")?.mapNotNull { it.trim().toIntOrNull() } ?: emptyList()
+        val p1Mismatch = mutableListOf<String>()
         for (sc in EvalScenarios.loadAll().filter { seen.add(it.graphKey + "|" + it.sr) }) {
             val gts = sc.gtOrEmpty().filter { it.countsForRecall() }
             if (gts.isEmpty()) continue
@@ -413,6 +465,26 @@ class Llm0RankRunner {
                     "substring" to linkedMapOf("hit30" to hits(paths30, sub), "hit10" to hits(paths10, sub), "noise" to noise(sub)),
                     "b83" to linkedMapOf("hit30" to hits(paths30, b83), "hit10" to hits(paths10, b83), "noise" to noise(b83))
                 ))
+                // P1 모의(-Dllm0.p1=3,5,10): 공용 DEM의 호출 BIZ 승급을 하지 않았을 때. 재현 확인(아무것도 풀지 않으면 운영 상위 30과 같음)을 함께 본다.
+                if (p1Thresholds.isNotEmpty() && (mode == "auto" || mode == "entry")) {
+                    val same = Llm0Rank.rankP1(g, sc.sr, r, Int.MAX_VALUE).top.map { it.path } == paths30
+                    if (!same) p1Mismatch.add("${sc.id}_$mode")
+                    for (t in p1Thresholds) {
+                        val p = Llm0Rank.rankP1(g, sc.sr, r, t)
+                        val p30 = p.top.map { it.path }
+                        val p10 = p30.take(10)
+                        rows.add(linkedMapOf(
+                            "id" to sc.id, "graph" to sc.graphKey, "mode" to "${mode}_p1_$t", "gtMatch" to sc.matchMode(), "required" to gts.size,
+                            "targets" to targets.size, "reproduces" to same, "demoted" to p.demoted.size, "sharedDems" to p.sharedDems, "returned" to p30.size,
+                            "exact" to linkedMapOf(
+                                "hit30" to targets.count { gt -> p30.any { exactMatch(gt, it) } },
+                                "hit10" to targets.count { gt -> p10.any { exactMatch(gt, it) } },
+                                "noise" to p30.count { c -> gts.none { exactMatch(it, c) } }
+                            ),
+                            "top30" to p30
+                        ))
+                    }
+                }
                 // (d) 자동 시드에서 놓친 필수 정답 분류
                 if (mode == "auto") {
                     val (all, diag) = Llm0Rank.scoreAll(g, sc.sr, r)
@@ -424,5 +496,6 @@ class Llm0RankRunner {
         }
         val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create()
         File(outDir, "summary.json").writeText(gson.toJson(linkedMapOf("schema" to "llm0-measure/2", "head" to head, "rows" to rows, "misses" to misses)) + "\n", Charsets.UTF_8)
+        assertTrue("P1 모의가 운영 순위를 재현하지 못함: $p1Mismatch", p1Mismatch.isEmpty())
     }
 }
