@@ -1,0 +1,11 @@
+// HistoryGraphBuildTest를 돌릴 때만 쓰는 초기화 스크립트(gradlew -I scripts/history/platform-test.init.gradle ...).
+// build.gradle.kts의 test 작업은 Gradle 데몬의 시스템 속성을 전부 시험 JVM에 넘긴다. java.home까지 덮어써서
+// IntelliJ 시험 환경이 시작할 때 JBR 초기화가 NullPointerException으로 죽는다. 데몬 JVM의 고유 속성만 뺀다.
+gradle.projectsEvaluated {
+    rootProject.tasks.named('test') {
+        def daemon = System.getProperties()
+        systemProperties = systemProperties.findAll { k, v ->
+            !((k.startsWith('java.') || k.startsWith('sun.') || k.startsWith('jdk.')) && daemon.getProperty(k) == v?.toString())
+        }
+    }
+}
