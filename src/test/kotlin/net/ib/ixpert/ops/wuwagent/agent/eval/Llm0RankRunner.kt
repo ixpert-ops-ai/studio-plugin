@@ -29,7 +29,7 @@ import java.io.PrintStream
 
 /**
  * LLM 0회 후보 순위(docs/llm0_baseline.md): 메타그래프 JSON과 요구사항 문장만으로 운영과 같은 결정적 경로
- * (키워드 시드 AgenticSeedSelector.heuristicSeeds → GraphExpander(maxHop 3) → RelevanceScorer(30개, minScore 55))를 돌려
+ * (키워드 시드 AgenticSeedSelector.exactNameFirstSeeds → GraphExpander(maxHop 3) → RelevanceScorer(30개, minScore 55))를 돌려
  * 후보 순위와 근거 사슬을 JSON으로 남긴다. IDE(Project, PSI)와 LLM을 쓰지 않는다. 운영 코드는 바꾸지 않는다.
  *
  * 프로퍼티가 없으면 모든 시험이 Assume으로 건너뛴다(기준 실행의 결과를 바꾸지 않는다).
@@ -37,7 +37,8 @@ import java.io.PrintStream
  *  - 결정성:    위와 같은 프로퍼티로 같은 입력을 3회 돌려 결과 바이트가 같은지 본다.
  *  - 시나리오:  -Dllm0.measure=true [-Dllm0.measureOut=<폴더>] → 평가 시나리오(MeasureB83Test와 같은 집합)를 (a) 자동 시드 (b) 정답 클래스 시드
  *              (c) 진입점 정답 1개 시드로 재고, (d) (a)에서 놓친 필수 정답의 원인을 분류한다(summary.json의 misses).
- *              모의: -Dllm0.p1=3,5,10(공용 DEM 승급 중단), -Dllm0.s1=true(숫자가 든 식별자를 통째로 비교하는 시드. p1과 함께 주면 S1+P1도 잰다. S1c 모의도 함께 잰다)
+ *              모의: -Dllm0.p1=3,5,10(공용 DEM 승급 중단), -Dllm0.s1=true(숫자가 든 식별자를 통째로 비교하는 시드. p1과 함께 주면 S1+P1도 잰다.
+ *              S1c 모의와 운영 exactNameFirstSeeds의 바이트 비교도 여기서 한다). 측정의 auto 모드는 이전 값과 비교하려고 S1c 이전의 heuristicSeeds를 쓴다.
  */
 class Llm0RankRunner {
 
@@ -306,7 +307,7 @@ class Llm0RankRunner {
         Assume.assumeTrue("-Dllm0.graph와 -Dllm0.sr(또는 -Dllm0.srFile)가 있을 때만 실행", graphPath != null && sr != null)
         val graph = Llm0Rank.loadGraph(graphPath!!)
         val limit = prop("llm0.limit")?.toIntOrNull() ?: 30
-        val json = Llm0Rank.toJson(graphPath, graph, sr!!, Llm0Rank.rank(graph, sr, seedsFromProps(), limit), Llm0Rank.headHash())
+        val json = Llm0Rank.toJson(graphPath, graph, sr!!, Llm0Rank.rank(graph, sr, seedsFromProps(), limit, AgenticSeedSelector.exactNameFirstSeeds(sr.trim(), graph)), Llm0Rank.headHash())
         val out = File(prop("llm0.out") ?: "build/llm0/rank.json")
         out.parentFile?.mkdirs()
         out.writeText(json, Charsets.UTF_8)
@@ -322,7 +323,7 @@ class Llm0RankRunner {
         val runs = (1..3).map {
             // 매번 그래프를 새로 읽어 객체 재사용으로 같아지는 경우를 배제한다
             val g = Llm0Rank.loadGraph(graphPath!!)
-            Llm0Rank.toJson(graphPath, g, sr!!, Llm0Rank.rank(g, sr, seeds), head).toByteArray(Charsets.UTF_8)
+            Llm0Rank.toJson(graphPath, g, sr!!, Llm0Rank.rank(g, sr, seeds, autoSeed = AgenticSeedSelector.exactNameFirstSeeds(sr.trim(), g)), head).toByteArray(Charsets.UTF_8)
         }
         assertArrayEquals("1회와 2회 결과가 다르다", runs[0], runs[1])
         assertArrayEquals("1회와 3회 결과가 다르다", runs[0], runs[2])
@@ -501,6 +502,7 @@ class Llm0RankRunner {
         val p1Mismatch = mutableListOf<String>()
         val s1 = prop("llm0.s1") == "true"
         val s1Mismatch = mutableListOf<String>()
+        val s1cMismatch = mutableListOf<String>()
         for (sc in EvalScenarios.loadAll().filter { seen.add(it.graphKey + "|" + it.sr) }) {
             val gts = sc.gtOrEmpty().filter { it.countsForRecall() }
             if (gts.isEmpty()) continue
@@ -577,6 +579,11 @@ class Llm0RankRunner {
                     val rc = Llm0Rank.rank(g, sc.sr, autoSeed = Llm0Rank.simulatedSeedsS1c(sc.sr, g))
                     File(outDir, "${sc.id}_s1c_sim.json").writeText(Llm0Rank.toJson(paths.getValue(sc.graphKey), g, sc.sr, rc, head), Charsets.UTF_8)
                     s1Row("auto_s1c", rc.scored.map { it.path }, mapOf("digitIdentifiers" to Llm0Rank.digitIdentifiers(sc.sr, g).toMap()), rc)
+                    // 운영(탐색기 대체 경로)의 시드 선정으로 돌린 결과가 S1c 모의와 바이트 단위로 같아야 한다
+                    val rp = Llm0Rank.rank(g, sc.sr, autoSeed = AgenticSeedSelector.exactNameFirstSeeds(sc.sr.trim(), g))
+                    File(outDir, "${sc.id}_s1c_prod.json").writeText(Llm0Rank.toJson(paths.getValue(sc.graphKey), g, sc.sr, rp, head), Charsets.UTF_8)
+                    s1Row("auto_prod", rp.scored.map { it.path }, emptyMap(), rp)
+                    if (rp.seed != rc.seed || Llm0Rank.toJson("", g, sc.sr, rp, head) != Llm0Rank.toJson("", g, sc.sr, rc, head)) s1cMismatch.add(sc.id)
                 }
                 // (d) 자동 시드에서 놓친 필수 정답 분류
                 if (mode == "auto") {
@@ -590,5 +597,7 @@ class Llm0RankRunner {
         val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create()
         File(outDir, "summary.json").writeText(gson.toJson(linkedMapOf("schema" to "llm0-measure/2", "head" to head, "rows" to rows, "misses" to misses)) + "\n", Charsets.UTF_8)
         assertTrue("P1 모의가 운영 순위를 재현하지 못함: $p1Mismatch", p1Mismatch.isEmpty())
-        assertTrue("S1 모의가 운영 시드 선정을 재현하지 못함(운영 토큰 규칙): $s1Mismatch", s1Mismatch.isEmpty())    }
+        assertTrue("S1 모의가 운영 시드 선정을 재현하지 못함(운영 토큰 규칙): $s1Mismatch", s1Mismatch.isEmpty())
+        assertTrue("S1c 모의와 운영(exactNameFirstSeeds)의 결과가 다름: $s1cMismatch", s1cMismatch.isEmpty())
+    }
 }

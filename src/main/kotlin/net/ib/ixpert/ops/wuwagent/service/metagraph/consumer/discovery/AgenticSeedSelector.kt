@@ -354,9 +354,33 @@ class AgenticSeedSelector(
         return fallbackSelection(srText, graph)
     }
 
-    private fun fallbackSelection(srText: String, graph: ProjectGraphQueryable): SeedSelectionResult = heuristicSeeds(srText, graph)
+    private fun fallbackSelection(srText: String, graph: ProjectGraphQueryable): SeedSelectionResult = exactNameFirstSeeds(srText, graph)
 
     companion object {
+        private val IDENTIFIER = Regex("(?<![a-zA-Z0-9_])[a-zA-Z][a-zA-Z0-9_]{2,}")
+
+        /**
+         * 탐색기 대체 경로의 시드 선정(S1c, docs/llm0_baseline.md 8절). [heuristicSeeds]는 영문 이름을 숫자에서 잘라(aCMBTBAPC024DEM → aCMBTBAPC, DEM)
+         * SR에 정확히 적은 클래스를 같은 접두사의 다른 클래스와 가리지 못한다. 그래서 SR의 숫자 포함 식별자가 클래스명·한글명(localName)과
+         * 대소문자 무시로 완전 일치하면 그 노드를 SR에 나온 순서로 맨 앞에 두고, 그 식별자의 조각은 점수에 쓰지 않는다. 이때 시드는 총 5개다.
+         * 일치하는 노드가 없는 식별자는 조각 방식 그대로이고, 일치가 하나도 없으면 결과가 [heuristicSeeds]와 같다.
+         * [heuristicSeeds]는 ClaimedFieldCheck가 같이 쓰므로 바꾸지 않는다.
+         */
+        fun exactNameFirstSeeds(srText: String, graph: ProjectGraphQueryable): SeedSelectionResult {
+            val exact = IDENTIFIER.findAll(srText).map { it.value }.filter { name -> name.any { it in '0'..'9' } }.distinct()
+                .associateWith { name ->
+                    graph.files.values.filter { it.className.equals(name, ignoreCase = true) || it.localName.equals(name, ignoreCase = true) }.map { it.className }
+                }.filterValues { it.isNotEmpty() }
+            if (exact.isEmpty()) return heuristicSeeds(srText, graph)
+
+            val base = heuristicSeeds(IDENTIFIER.replace(srText) { if (it.value in exact) " " else it.value }, graph)
+            val seeds = (exact.values.flatten() + base.seedClasses).distinct().take(5)
+            // 화면 판정은 식별자를 빼지 않은 원문과 최종 시드로 다시 한다(heuristicSeeds와 같은 조건)
+            val isFrontend = !FrontendKeywordRule.isBackendOnly(srText) &&
+                (FrontendKeywordRule.isExplicitFrontend(srText) || seeds.any { it.endsWith("Controller") || it.endsWith("View") })
+            return base.copy(seedClasses = seeds, frontendRelevant = isFrontend)
+        }
+
         /** 같은 점수일 때의 업무 계층 순서: 서비스(0) → DAO·매퍼·리포지터리·컨트롤러(1) → DTO·VO·엔티티(2) → 그 밖(3). 배치(Job, Runner, Cli)는 그 밖이다. */
         internal fun seedLayerRank(className: String): Int = when {
             Regex("Service(Impl)?$|SVC(Impl)?$").containsMatchIn(className) -> 0
