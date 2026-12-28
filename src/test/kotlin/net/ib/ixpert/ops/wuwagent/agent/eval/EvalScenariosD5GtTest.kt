@@ -29,7 +29,7 @@ class EvalScenariosD5GtTest {
     fun otherScenariosKeepTheirGt() {
         val d1 = byId.getValue("D1")
         assertEquals(8, d1.gtOrEmpty().size)
-        assertTrue("D1 GT는 모두 required", d1.gtOrEmpty().all { it.countsForRecall() })
+        assertEquals("D1은 알림톡 DTO 2개만 reference(2026-12-28)", 6, d1.gtOrEmpty().count { it.countsForRecall() })
         assertTrue("D1에는 제외 대상이 없다", d1.mustNotAppearOrEmpty().isEmpty())
         // SR-05X는 SR-05와 같은 제외 대상 2개를 가진다(B-51 확인용 probe)
         for (id in byId.keys - setOf("D5", "D5E", "D5N", "D5X", "SR-05X")) assertTrue("$id 에는 제외 대상이 없다", byId.getValue(id).mustNotAppearOrEmpty().isEmpty())
