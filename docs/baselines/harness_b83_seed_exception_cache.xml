@@ -3509,41 +3509,19 @@ src/main/java/sc/chn/aps/apc/mm/mm01/biz/APCMMPncSpacdMbInfBIZ.java
 src/main/java/com/membermarket/domain/NewFeatureService.java
 ==========================
 [GT Baseline: APC Transit Card (Intent=LlmOff)] RefinedReq: "교통카드 발급업체 변경 후, 이전 모바일교통카드 이용회원 체크 및 재발급 안내를 위한 신규서비스 개발 건. 교통카드 구 발급정보 조회 신규서비스 개발 (SAPACMM0802S01 기존서비스 참고). APCMMTrcdIsInfSVO 수정, APCMMTrcdIsSVC.java 신규서비스 추가, aCMBTBAPC024DEM.selTrcdIsInf 참조하여 앱카드회원ID 및 모니모페이회원ID 최근이력 1건 조회"
-[GT Baseline: APC Transit Card (Intent=LlmOff)] Top-30 TargetFiles Count: 31
-[GT Baseline: APC Transit Card (Intent=LlmOff)] GT Survived: 1/5 (ACMBTBAPC024DEM)
-[GT Baseline: APC Transit Card (Intent=LlmOff)] GT Missing: [APCMMTrcdIsInfSVO, APCMMTrcdIsSVC, APCMMTrcdIsSVCImpl, APCMMTrcdIsBIZ]
+[GT Baseline: APC Transit Card (Intent=LlmOff)] Top-30 TargetFiles Count: 10
+[GT Baseline: APC Transit Card (Intent=LlmOff)] GT Survived: 5/5 (APCMMTrcdIsInfSVO, APCMMTrcdIsSVC, APCMMTrcdIsSVCImpl, APCMMTrcdIsBIZ, ACMBTBAPC024DEM)
 [GT Baseline: APC Transit Card (Intent=LlmOff)] Top-30 List:
   ★[GT] #1. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC024DEM.java (Score: 110, Via: SEED)
-    [FP] #2. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC008DEM.java (Score: 62, Via: SEED)
-    [FP] #3. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC006DEM.java (Score: 54, Via: SEED [Bypass: Seed Class])
-    [FP] #4. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC007DEM.java (Score: 50, Via: SEED [Bypass: Seed Class])
-    [FP] #5. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC009DEM.java (Score: 50, Via: SEED [Bypass: Seed Class])
-    [FP] #6. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad03/biz/APCADPaycoCstIntlzBIZ.java (Score: 67, Via: SEED)
-    [FP] #7. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad03/biz/APCADCstJMngtBIZ.java (Score: 67, Via: SEED)
-    [FP] #8. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad03/biz/APCADSspyDlngHistMngtBIZ.java (Score: 68, Via: SAME_PACKAGE)
-    [FP] #9. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg05/biz/APCMGCstCnslLockMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #10. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg05/biz/APCMGCstCnslSspyInfInqrBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #11. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm91/APCMMMSpacdSignStlmPswdMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #12. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg05/biz/APCMGCstCnslSysBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #13. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoUIzDtlBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #14. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoFixTknCrtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #15. [MODIFY] src/main/java/sc/chn/aps/apc/sp/sp05/biz/APCSPSspySpacdIntlzBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #16. [MODIFY] src/main/java/sc/chn/aps/apc/ct/cis1/biz/APCCTCdsiPswdMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #17. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm07/biz/APCMMCdsiPswdMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #18. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoUIzBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #19. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoOfflOtcBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #20. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg01/biz/APCMGSpacdInfMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #21. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm03/biz/APCMMSpacdInfMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #22. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm04/biz/APCMMMbInfMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #23. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoSpacdRgBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #24. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm04/biz/APCMMSpacdMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #25. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoSpacdSmplRgBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #26. [MODIFY] src/main/java/sc/chn/aps/apc/pc/pc01/biz/APCPCPaycoSpacdImdRgBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #27. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm05/biz/APCMMPaycoSpacdSmplRgInfBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #28. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg03/biz/APCMGSpacdMngtBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #29. [MODIFY] src/main/java/sc/chn/aps/apc/ct/ct03/biz/APCCTPncSpacdMbInfBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #30. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm01/biz/APCMMPncSpacdMbInfBIZ.java (Score: 57, Via: DEPENDED_BY)
-    [FP] #31. [CREATE] src/main/java/com/membermarket/domain/NewFeatureService.java (- suggestedFileType: SERVICE
+  ★[GT] #2. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm08/biz/APCMMTrcdIsBIZ.java (Score: 57, Via: DEPENDED_BY)
+    [FP] #3. [MODIFY] src/main/java/sc/chn/aps/apc/tr/tr01/biz/APCTRTrcdIsBIZ.java (Score: 57, Via: DEPENDED_BY)
+    [FP] #4. [MODIFY] src/main/java/sc/chn/aps/apc/tr/tr01/biz/APCTRTrcdExstBIZ.java (Score: 57, Via: DEPENDED_BY)
+  ★[GT] #5. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm08/svc/svo/APCMMTrcdIsInfSVO.java (Score: 105, Via: SEED)
+    [FP] #6. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm08/svc/svo/APCMMTrcdIsInfSaveSVO.java (Score: 55, Via: SEED)
+  ★[GT] #7. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm08/svc/impl/APCMMTrcdIsSVCImpl.java (Score: 120, Via: SEED)
+  ★[GT] #8. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm08/svc/APCMMTrcdIsSVC.java (Score: 100, Via: SEED)
+    [FP] #9. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm08/svc/impl/APCMMMbInfMngtSVCImpl.java (Score: 65, Via: SAME_PACKAGE)
+    [FP] #10. [CREATE] src/main/java/com/membermarket/domain/NewFeatureService.java (- suggestedFileType: SERVICE
 - reason: 신규 비즈니스 로직 클래스 생성
 - referencePattern: 기존 Service 계층 구현 패턴 참조)
 [MockTelemetry: ApcTransitCard_LlmOff] BranchCalls={BranchA_NewFileDetector_chatWithTools=1, BranchB_Stage3Verifier_chatWithTools=1, BranchC_AgenticSeedSelector_chatWithTools=1}, unmatched=0
@@ -12518,40 +12496,32 @@ src/main/java/sc/chn/aps/apc/mg/mg07/biz/APCMGPpymCardRfndBIZ.java
 src/main/java/sc/chn/aps/apc/mm/mm09/biz/APCMMPpymCardRfndBIZ.java
 ==========================
 [GT Baseline: APC DEM Isolated (Intent=LlmOn)] RefinedReq: "앱카드 및 모니모페이 최근이력 1건 조회 기능 개발"
-[GT Baseline: APC DEM Isolated (Intent=LlmOn)] Top-30 TargetFiles Count: 30
-[GT Baseline: APC DEM Isolated (Intent=LlmOn)] GT Survived: 0/5 ()
-[GT Baseline: APC DEM Isolated (Intent=LlmOn)] GT Missing: [APCMMTrcdIsInfSVO, APCMMTrcdIsSVC, APCMMTrcdIsSVCImpl, APCMMTrcdIsBIZ, ACMBTBAPC024DEM]
+[GT Baseline: APC DEM Isolated (Intent=LlmOn)] Top-30 TargetFiles Count: 22
+[GT Baseline: APC DEM Isolated (Intent=LlmOn)] GT Survived: 1/5 (ACMBTBAPC024DEM)
+[GT Baseline: APC DEM Isolated (Intent=LlmOn)] GT Missing: [APCMMTrcdIsInfSVO, APCMMTrcdIsSVC, APCMMTrcdIsSVCImpl, APCMMTrcdIsBIZ]
 [GT Baseline: APC DEM Isolated (Intent=LlmOn)] Top-30 List:
-    [FP] #1. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC033DEM.java (Score: 78, Via: SEED)
-    [FP] #2. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC036DEM.java (Score: 76, Via: SEED)
-    [FP] #3. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC035DEM.java (Score: 76, Via: SEED)
-    [FP] #4. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC034DEM.java (Score: 72, Via: SEED)
-    [FP] #5. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC006DEM.java (Score: 52, Via: SEED [Bypass: Seed Class])
-    [FP] #6. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad03/biz/APCADUpdtVerMngtBIZ.java (Score: 60, Via: SEED)
-    [FP] #7. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad03/biz/APCADCstJMngtBIZ.java (Score: 60, Via: SEED)
-    [FP] #8. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad03/biz/APCADSspyDlngHistMngtBIZ.java (Score: 68, Via: SAME_PACKAGE)
+  ★[GT] #1. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC024DEM.java (Score: 110, Via: SEED)
+    [FP] #2. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC033DEM.java (Score: 68, Via: USED_BY_TYPE)
+    [FP] #3. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC036DEM.java (Score: 66, Via: USED_BY_TYPE)
+    [FP] #4. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC035DEM.java (Score: 66, Via: USED_BY_TYPE)
+    [FP] #5. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACAMTBAPC014DEM.java (Score: 80, Via: BIZ_TO_DOWNSTREAM)
+    [FP] #6. [MODIFY] src/main/java/sc/chn/aps/apc/zz/dem/ACMBTBAPC038DEM.java (Score: 80, Via: BIZ_TO_DOWNSTREAM)
+    [FP] #7. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm15/biz/APCMMOpnApiCardMngtBIZ.java (Score: 66, Via: SEED)
+    [FP] #8. [MODIFY] src/main/java/sc/chn/aps/apc/sp/sp01/biz/APCSPSspySpacdRgUswyCardCtfBIZ.java (Score: 56, Via: DEPENDS_ON)
     [FP] #9. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/biz/APCADCardRgIzBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #10. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm80/biz/APCMMFrnStlmCardBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #11. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr07/biz/APCSRMnChArtcListInqrBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #12. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr13/biz/APCSRHvSpacdListAkBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #13. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr05/biz/APCSRCardDlBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #14. [MODIFY] src/main/java/sc/chn/aps/apc/sw/sw05/biz/APCSWMwtCardDlBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #15. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg07/biz/APCMGPpymCardRsgBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #16. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm09/biz/APCMMPpymCardRsgBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #17. [MODIFY] src/main/java/sc/chn/aps/apc/sw/sw04/biz/APCSWMwtHvCardRgBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #18. [MODIFY] src/main/java/sc/chn/aps/apc/sw/sw10/biz/APCSWMwtUIzListInqrBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #19. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr01/biz/APCSRSrpCardCtfBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #20. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr04/biz/APCSRCardRgBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #21. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg08/biz/APCMGCshSrcpMblCardInqrBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #22. [MODIFY] src/main/java/sc/chn/aps/apc/sp/sp10/biz/APCSPSspyUIzListInqrBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #23. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr06/biz/APCSRHvSpacdListAkBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #24. [MODIFY] src/main/java/sc/chn/aps/apc/sw/sw01/biz/APCSWMwtCardCtfBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #25. [MODIFY] src/main/java/sc/chn/aps/apc/sw/sw03/biz/APCSWMwtHvCardListInqrBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #26. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg07/biz/APCMGPpymCardIsBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #27. [MODIFY] src/main/java/sc/chn/aps/apc/sr/sr03/biz/APCSRHvRltgCardListAkBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #28. [MODIFY] src/main/java/sc/chn/aps/apc/sp/sp13/biz/APCSPSspySpacdImdRgUswyCardCtfBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #29. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg07/biz/APCMGPpymCardRfndBIZ.java (Score: 56, Via: DEPENDED_BY)
-    [FP] #30. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm09/biz/APCMMPpymCardRfndBIZ.java (Score: 56, Via: DEPENDED_BY)
+    [FP] #10. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/svc/svo/APCADCardHistIzISVO.java (Score: 73, Via: SEED)
+    [FP] #11. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/svc/svo/APCADCardHistIzSub01OSVO.java (Score: 63, Via: SAME_PACKAGE)
+    [FP] #12. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/svc/svo/APCADCardHistIzSub02OSVO.java (Score: 63, Via: SAME_PACKAGE)
+    [FP] #13. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/svc/svo/APCADCardHistIzSub03OSVO.java (Score: 63, Via: SAME_PACKAGE)
+    [FP] #14. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/svc/svo/APCADCardHistIzSub04OSVO.java (Score: 63, Via: SAME_PACKAGE)
+    [FP] #15. [MODIFY] src/main/java/sc/chn/aps/apc/ad/ad11/svc/svo/APCADCardHistIzOSVO.java (Score: 63, Via: SAME_PACKAGE)
+    [FP] #16. [MODIFY] src/main/java/sc/chn/aps/apc/mm/mm15/svc/svo/APCMMOpnApiStlmPsbCardAkSub01OSVO.java (Score: 56, Via: USES_TYPE)
+    [FP] #17. [MODIFY] src/main/java/sc/chn/aps/apc/sp/sp01/svc/impl/APCSPSspySpacdRgUswyCardCtfSVCImpl.java (Score: 81, Via: SEED)
+    [FP] #18. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg09/svc/impl/APCMGSpacdInfDevEuSVCImpl.java (Score: 75, Via: SEED)
+    [FP] #19. [MODIFY] src/main/java/sc/chn/aps/apc/sp/sp01/svc/APCSPSspySpacdRgUswyCardCtfSVC.java (Score: 40, Via: DEPENDS_ON [Pair: APCSPSspySpacdRgUswyCardCtfSVCImpl])
+    [FP] #20. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg09/svc/APCMGSpacdInfDevEuSVC.java (Score: 40, Via: DEPENDS_ON [Pair: APCMGSpacdInfDevEuSVCImpl])
+    [FP] #21. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg09/svc/impl/APCMGSpacdInfSVCImpl.java (Score: 65, Via: SAME_PACKAGE)
+    [FP] #22. [MODIFY] src/main/java/sc/chn/aps/apc/mg/mg09/svc/impl/APCMGSpacdSyncrnSVCImpl.java (Score: 65, Via: SAME_PACKAGE)
 [MockTelemetry: Apc_DemIsolated_LlmOn] ClarifyCalls={Clarify_Constraints=2, Clarify_Refinement=1}, PipelineCalls={BranchB_Stage3Verifier_chatWithTools=1, BranchC_AgenticSeedSelector_chatWithTools=1}, unmatched=0
 ]]></system-out>
   <system-err><![CDATA[WARN: No valid tool call found, keeping all files as fallback.

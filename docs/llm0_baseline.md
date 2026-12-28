@@ -362,7 +362,7 @@ m84는 서버 의존 14개 클래스를 뺀 전체 시험 실행과 하네스 7�
 ### m84와 하네스 (strat10)
 
 - 884건 중 실패 42, 건너뜀 33. 늘어난 5건은 `ExactNameFirstSeedsTest`이고 모두 통과했다. 실패 메시지 diff는 strat0 대비 0이다.
-- 하네스는 survey_admin·ISM 블록 5개가 EXACT_MATCH이고 APC 블록 2개가 바뀌었다. b83 기준 파일은 아직 갱신하지 않았다.
+- 하네스는 survey_admin·ISM 블록 5개가 EXACT_MATCH이고 APC 블록 2개가 바뀌었다. 이후 승인을 받아 b83의 이 두 블록만 갱신했다(`docs/baselines/README.md`의 "S1c 갱신").
 
 | 블록 | 정답 생존 | 목록 수 |
 |---|---|---|
