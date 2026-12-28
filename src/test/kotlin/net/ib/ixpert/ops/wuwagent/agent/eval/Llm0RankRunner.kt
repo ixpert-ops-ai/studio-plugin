@@ -337,7 +337,7 @@ class Llm0RankRunner {
      * 경로 완전 일치(경로 구분자 경계 기준): 정답(path, 없으면 name. 앞의 '/'는 뗀다)이 후보 경로와 같거나 '/정답'으로 끝나면 적중.
      * 확장자 없는 이름 정답(예: SurveyDao)은 파일 이름의 확장자를 뗀 값과 정확히 같아야 한다. 부분 문자열(SurveyDao ⊂ SurveyDaoImpl)은 적중이 아니다.
      */
-    private fun exactMatch(gt: EvalGt, candidate: String): Boolean {
+    internal fun exactMatch(gt: EvalGt, candidate: String): Boolean {
         val c = norm(candidate)
         val g = norm(gt.path ?: gt.name ?: return false).trimStart('/')
         if (g.isEmpty()) return false
