@@ -59,7 +59,7 @@ class FileRelevanceVerifier(
         val unjudged: List<String> = emptyList(),  // 제거·유지 어느 쪽에도 없어 유지된 후보 경로(판정 누락)
         val candidatePaths: List<String> = emptyList(),  // 이번 호출의 번호표(1번부터의 후보 경로 순서)
         val removedReasons: Map<String, String> = emptyMap(),  // 제거 사유(모델이 준 것만. 출력 축소 형식은 근거 미제시 제거에만 있다)
-        /** 검증 응답에 도구 호출이 없어 후보 전체를 그대로 유지했다(대체 경로). */
+        /** 검증 응답이 없거나 해석할 수 없어 후보를 검증하지 못한 채 유지했다(대체 경로). */
         val usedFallback: Boolean = false
     ) {
         /** 화면에 보일 요약: 모델이 인용한 후보 번호를 파일명으로 바꾼다(판정·저장 값은 그대로). */
@@ -324,7 +324,8 @@ class FileRelevanceVerifier(
                     .replace(Regex("\\s*```$"), "")
                     .trim()
                 val res = gson.fromJson(cleanedStr, BatchResponse::class.java)
-                val rawVerdicts = res.fileVerdicts ?: emptyList()
+                // 두 형식의 판정 목록이 모두 없거나 읽을 수 없다(예: requiredFiles가 문자열): 판정이 없는 것이므로 해석 실패다
+                val rawVerdicts = res?.fileVerdicts ?: throw JsonSyntaxException("판정 목록 없음")
                 
                 // 후처리 로직: reason이 비어있거나 너무 짧으면 UNNECESSARY로 강등
                 val verdicts = rawVerdicts.map { verdict ->
@@ -382,10 +383,15 @@ class FileRelevanceVerifier(
                     }
                 }
             } catch (e: Exception) {
-                logger.error("Failed to parse LLM response: $argsStr", e)
-                // 파싱 완전 실패 시 (Fail-Open): 
-                // 기존 파일(MODIFY)은 보수적으로 살려두되, 
-                // 검증되지 않은 신규 제안 파일(CREATE)은 위험(오염) 소지가 크므로 철저히 버립니다.
+                // 원인만 남기고 응답 원문은 남기지 않는다(소스 내용이 섞일 수 있다)
+                val cause = if (response?.choices?.firstOrNull()?.finishReason == "length" || isCutOff(e)) "잘림" else "해석 실패"
+                logger.warn("Stage 3 검증 응답을 해석하지 못해 대체 경로로 끝냅니다: 원인=$cause, 응답 ${argsStr.length}자")
+                // 검증하지 못한 후보다: 대체 경로로 표시해 정상 결과로 나가지 않게 한다(남긴 파일은 참고 후보로만 보인다).
+                // 신규 제안(CREATE)은 남기지 않는다.
+                usedFallback = true
+                verifiedTopFiles.clear()
+                removedPaths.clear()
+                removedReasons.clear()
                 verifiedTopFiles.addAll(topFiles.filter { it.type != "CREATE" && it.type != "신규" })
             }
         } else {
@@ -416,6 +422,10 @@ class FileRelevanceVerifier(
             usedFallback = usedFallback
         )
     }
+
+    /** JSON이 끝나기 전에 응답이 끊겼는지(입력 끝 또는 닫히지 않은 문자열). */
+    private fun isCutOff(e: Throwable): Boolean =
+        generateSequence(e) { it.cause }.take(5).any { it is java.io.EOFException || it.message.orEmpty().contains("Unterminated string") }
 
     /** 새 형식(requiredFiles/removedFiles)이면 해석한 결과, 아니거나 해석할 수 없으면 null(구 형식 폴백). */
     private fun parseCompact(argsStr: String): CompactResponse? {
