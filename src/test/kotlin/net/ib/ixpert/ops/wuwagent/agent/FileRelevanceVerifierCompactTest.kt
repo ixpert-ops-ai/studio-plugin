@@ -103,6 +103,53 @@ class FileRelevanceVerifierCompactTest {
         assertEquals(emptyList<String>(), out.unjudged)
     }
 
+    private fun old(vararg verdicts: Pair<Int, String>) =
+        """{"fileVerdicts":[${verdicts.joinToString(",") { (n, v) -> """{"filePath":"/src/F$n.java","verdict":"$v","reason":"구체적인 사유 $n"}""" }}],"reasoning":"1) 가."}"""
+
+    private fun paths(vararg n: Int) = n.map { "/src/F$it.java" }
+
+    // C7 구 형식에서 일부만 판정: 명시적으로 UNNECESSARY인 후보만 제거하고, 판정이 없거나 비어 있는 후보는 유지하고 판정 누락으로 기록한다.
+    @Test
+    fun c7_oldFormatPartialKeepsUnjudged() {
+        val (out, _) = verify(old(1 to "REQUIRED", 2 to "UNNECESSARY", 4 to ""), 4)
+        assertEquals(paths(1, 3, 4), out.files.map { it.path })
+        assertEquals(listOf("구체적인 사유 1", FileRelevanceVerifier.UNJUDGED_REASON, FileRelevanceVerifier.UNJUDGED_REASON), out.files.map { it.description })
+        assertEquals(paths(2), out.removed)
+        assertEquals(paths(3, 4), out.unjudged)
+        assertEquals(listOf("- Stage 3에서 제외된 후보 1개: F2.java", "- 판정 누락으로 유지된 후보: F3.java, F4.java"), out.noticeLines())
+        assertFalse(out.usedFallback)
+    }
+
+    // C8 구 형식에서 전부 판정: 판정대로 나누고 판정 누락은 없다.
+    @Test
+    fun c8_oldFormatFullyJudged() {
+        val (out, _) = verify(old(1 to "REQUIRED", 2 to "**UNNECESSARY**", 3 to "REQUIRED"), 3)
+        assertEquals(paths(1, 3), out.files.map { it.path })
+        assertEquals(paths(2), out.removed)
+        assertEquals(emptyList<String>(), out.unjudged)
+    }
+
+    // C9 구 형식에서 전부 UNNECESSARY: 기존 안전장치대로 상위 3개를 남기고 나머지를 제거한다. 판정은 있었으므로 판정 누락이 아니다.
+    @Test
+    fun c9_oldFormatAllUnnecessaryKeepsSafetyNet() {
+        val (out, _) = verify(old(*(1..5).map { it to "UNNECESSARY" }.toTypedArray()), 5)
+        assertEquals(paths(1, 2, 3), out.files.map { it.path })
+        assertEquals(paths(4, 5), out.removed)
+        assertEquals(emptyList<String>(), out.unjudged)
+        assertFalse(out.usedFallback)
+    }
+
+    // C10 구 형식의 빈 판정 목록: 전부 유지하고 전부 판정 누락으로 기록한다(새 형식의 빈 목록 c6과 같다). 전에는 유지만 하고 검증을 통과한 것처럼 적었다.
+    @Test
+    fun c10_oldFormatEmptyVerdictsMarksAllUnjudged() {
+        val (out, _) = verify(old(), 3)
+        assertEquals(paths(1, 2, 3), out.files.map { it.path })
+        assertEquals(setOf(FileRelevanceVerifier.UNJUDGED_REASON), out.files.map { it.description }.toSet())
+        assertEquals(emptyList<String>(), out.removed)
+        assertEquals(paths(1, 2, 3), out.unjudged)
+        assertFalse(out.usedFallback)
+    }
+
     // C5 안내 줄: 제거 후보는 10개까지 이름을 보이고 나머지는 "외 N개"(B-76 3a: 사유가 없으므로 사유 문구를 붙이지 않는다). 판정 누락 줄. 남은 파일은 제거 목록에서 뺀다.
     @Test
     fun c5_noticeLines() {

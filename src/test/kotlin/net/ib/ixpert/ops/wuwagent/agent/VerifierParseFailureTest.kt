@@ -169,7 +169,9 @@ class VerifierParseFailureTest {
         val r = assertNormal("""{"requiredFiles":[{"file":"SurveyDto.java","reason":"이메일 필드 추가"}],"removedFiles":["SurveyServiceImpl.java","SurveyDaoImpl.java","ReportDao.java"],"reasoning":"1) 확인"}""")
         assertEquals(listOf(pathOf("SurveyDto")), r.targetFiles.map { it.path })
         assertTrue("정상 결과는 계약을 남긴다(실패 시 불변 확인이 헛돌지 않는지)", contracts().isNotEmpty())
+        // 옛 형식. 전에는 후보 4개 중 SurveyDto만 판정한 응답에서 1개만 남기를 기대했다. 판정하지 않은 후보를 "제외됨"으로 지우는 것이
+        // 잘못이라, 이제 현재 형식처럼 판정이 빠진 후보도 유지한다(판정 누락 표시는 FileRelevanceVerifierCompactTest c7~c10).
         val old = assertNormal("""{"fileVerdicts":[{"filePath":"${pathOf("SurveyDto")}","verdict":"REQUIRED","reason":"이메일 필드 추가"}],"reasoning":"1) 확인"}""")
-        assertEquals(listOf(pathOf("SurveyDto")), old.targetFiles.map { it.path })
+        assertEquals(names.map { pathOf(it) }.toSet(), old.targetFiles.map { it.path }.toSet())
     }
 }

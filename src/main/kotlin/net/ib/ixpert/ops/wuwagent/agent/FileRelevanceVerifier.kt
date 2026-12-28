@@ -88,6 +88,8 @@ class FileRelevanceVerifier(
         const val NOTICE_NAME_LIMIT = 10
         /** REQUIRED로 적었지만 사유가 짧아 코드가 제거한 후보의 사유(모델이 removedFiles에 넣은 것이 아니므로 암묵적 탈락으로 본다). */
         const val WEAK_REASON = "판정 근거 미제시로 제외"
+        /** 응답에 판정이 없어 유지한 후보의 사유(두 응답 형식 공통). */
+        const val UNJUDGED_REASON = "Stage 3 판정 누락으로 유지"
         const val CITATION_NAME_LIMIT = 3
 
         // 앞에 파일 이름이 붙을 수 있는 괄호 인용. 괄호 안은 정수와 쉼표·공백만 허용한다.
@@ -347,11 +349,13 @@ class FileRelevanceVerifier(
                         ?: verdicts.find { it.filePath != null && spec.path.endsWith(it.filePath.substringAfterLast("/")) }
                         ?: verdicts.find { it.filePath != null && specFileName.startsWith(it.filePath.substringAfterLast("/")) }
                     
-                    // 만약 LLM이 결과를 아예 안 주면 REQUIRED로 폴백, 일부 파일만 줬다면 누락된 파일은 UNNECESSARY로 간주
-                    val rawVerdict = if (verdicts.isEmpty()) "REQUIRED" else (verdictObj?.verdict ?: "UNNECESSARY")
-                    val normalizedVerdict = rawVerdict.replace("*", "").trim().uppercase()
-                    
-                    if (normalizedVerdict != "UNNECESSARY") {
+                    val normalizedVerdict = verdictObj?.verdict.orEmpty().replace("*", "").trim().uppercase()
+
+                    if (normalizedVerdict.isEmpty()) {
+                        // 판정이 없는 후보는 제거하지 않는다. 출력 축소 형식(applyCompact)과 같이 유지하고 판정 누락으로 기록한다.
+                        verifiedTopFiles.add(spec.copy(description = UNJUDGED_REASON))
+                        unjudgedPaths.add(spec.path)
+                    } else if (normalizedVerdict != "UNNECESSARY") {
                         val reason = verdictObj?.reason ?: "Stage 3 검증 통과 (명시적 사유 없음)"
                         verifiedTopFiles.add(spec.copy(description = reason))
                     } else {
@@ -487,7 +491,7 @@ class FileRelevanceVerifier(
                 }
                 num in removedSet -> removed.add(spec.path)
                 else -> {
-                    kept.add(spec.copy(description = "Stage 3 판정 누락으로 유지"))
+                    kept.add(spec.copy(description = UNJUDGED_REASON))
                     unjudged.add(spec.path)
                 }
             }
