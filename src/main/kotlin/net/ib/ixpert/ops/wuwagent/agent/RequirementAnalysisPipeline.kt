@@ -146,6 +146,8 @@ class RequirementAnalysisPipeline(
             require(analyzeInput.effectiveRequirement == primaryReq) { "analyzeInput.effectiveRequirement와 primaryReq가 다릅니다" }
             require(analyzeInput.effectiveIntent === clarifyIntent) { "analyzeInput.effectiveIntent와 clarifyIntent가 같은 객체가 아닙니다" }
         }
+        // 이 분석의 취소 플래그를 쥐고 있는다: 나중에 다른 분석이 새 취소 범위를 만들어도(beginScope) 이 분석이 취소됐는지 알 수 있다
+        val cancelled = TaskCancellationToken.isCancelled
         val fwType = projectGraph.frameworkDetection?.userOverride ?: projectGraph.frameworkType
         logger.info("Starting RequirementAnalysisPipeline. Resolved Framework Type: ${fwType.name}")
         
@@ -429,6 +431,10 @@ class RequirementAnalysisPipeline(
         if (incompleteOnFallback && (discoveryResult.metadata.usedFallback || verificationOutput.usedFallback)) {
             logger.warn("분석을 결과 없이 끝냈습니다: 탐색기 대체 경로=${discoveryResult.metadata.usedFallback}, 검증기 대체 경로=${verificationOutput.usedFallback}")
             onChunk?.invoke("\n" + IncompleteAnalysisNotice.text() + "\n")
+            // 안내 아래의 참고 후보(표시 전용, 아래 반환값과 lastResult에는 넣지 않는다). 사용자가 취소한 분석에는 보이지 않는다.
+            if (!cancelled.get()) {
+                ReferenceCandidates.text(stage3Candidates, validatedTargetFiles, activeExcludedPaths, discoveryResult)?.let { onChunk?.invoke("\n$it") }
+            }
             return RequirementAnalysisResult(
                 summary = "",
                 targetFiles = emptyList(),
