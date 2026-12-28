@@ -7,6 +7,7 @@ import org.junit.Test
 /**
  * B-48 D1 정답 확정(사용자, 2026-10-16): SurveyServiceImpl.java와 survey.write.js는 required, 나머지 6개는 role을 유지하되 출처에 "사용자 미확인"을 표시한다.
  * 2026-12-28(사용자): 미확인 6개 중 알림톡 DTO 2개를 reference로 바꿨다. 필수는 8개에서 6개가 됐다.
+ * 같은 날 실제 구현 커밋(7c92105)과 대조해 SurveyDao, SurveyDaoImpl, SurveyDto를 required로 더했다. 필수는 9개다.
  */
 class EvalScenariosD1GtTest {
 
@@ -17,9 +18,11 @@ class EvalScenariosD1GtTest {
     @Test
     fun d1ConfirmedFilesAreRequiredWithSource() {
         val gt = d1.gtOrEmpty()
-        assertEquals(8, gt.size)
+        assertEquals(11, gt.size)
         assertEquals("알림톡 DTO 2개만 참고용", listOf("AlimtalkChnlDto.java", "AlimtalkTmplDto.java"), gt.filter { it.isReference() }.map { it.label() })
-        assertEquals("나머지 6개는 required", 6, gt.count { it.countsForRecall() })
+        assertEquals("나머지 9개는 required", 9, gt.count { it.countsForRecall() })
+        assertEquals("구현 커밋 대조로 더한 3개", listOf("SurveyDao.java", "SurveyDaoImpl.java", "SurveyDto.java"),
+            gt.filter { it.countsForRecall() && it.reason?.contains("사용자 확정(2026-12-28)") == true }.map { it.label() })
         val confirmed = gt.filter { it.reason?.contains("사용자 확정(2026-10-16)") == true }.map { it.label() }
         assertEquals(listOf("survey.write.js", "SurveyServiceImpl.java"), confirmed)
         val unchecked = gt.filter { it.reason?.contains("사용자 미확인") == true }.map { it.label() }
