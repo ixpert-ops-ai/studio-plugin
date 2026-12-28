@@ -7,8 +7,11 @@ import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.AgenticSe
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DiscoveryConfig
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DiscoveryMetadata
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DiscoveryResult
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainDictionary
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainExtractor
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.ExpansionStep
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.FrontendKeywordRule
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GenericTranslationTokens
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GraphExpander
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.RelevanceScorer
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.ScoredFile
@@ -34,6 +37,7 @@ import java.io.PrintStream
  *  - 결정성:    위와 같은 프로퍼티로 같은 입력을 3회 돌려 결과 바이트가 같은지 본다.
  *  - 시나리오:  -Dllm0.measure=true [-Dllm0.measureOut=<폴더>] → 평가 시나리오(MeasureB83Test와 같은 집합)를 (a) 자동 시드 (b) 정답 클래스 시드
  *              (c) 진입점 정답 1개 시드로 재고, (d) (a)에서 놓친 필수 정답의 원인을 분류한다(summary.json의 misses).
+ *              모의: -Dllm0.p1=3,5,10(공용 DEM 승급 중단), -Dllm0.s1=true(숫자가 든 식별자를 통째로 비교하는 시드. p1과 함께 주면 S1+P1도 잰다)
  */
 class Llm0RankRunner {
 
@@ -62,9 +66,48 @@ class Llm0RankRunner {
             val scored: List<ScoredFile>, val discovery: DiscoveryResult, val expanded: Map<String, ExpansionStep>
         )
 
-        fun rank(graph: ProjectGraph, srRaw: String, givenSeeds: List<String>? = null, limit: Int = 30): Ranked = quiet {
+        /** 운영 heuristicSeeds의 영문 토큰 규칙(AgenticSeedSelector.kt:370). 숫자에서 끊긴다: aCMBTBAPC024DEM → aCMBTBAPC, DEM. */
+        val TOKEN_CURRENT = Regex("[a-zA-Z]{3,}")
+        /** S1: 숫자가 든 식별자를 통째로 한 토큰으로 본다: aCMBTBAPC024DEM. 숫자가 없는 낱말은 운영 규칙과 같다. */
+        val TOKEN_S1 = Regex("[a-zA-Z][a-zA-Z0-9]{2,}")
+
+        /**
+         * S1 모의(운영 코드는 바꾸지 않는다): AgenticSeedSelector.heuristicSeeds(:369-421)를 옮겨 적고 영문 토큰 규칙만 [englishToken]으로 바꾼다.
+         * [TOKEN_CURRENT]를 주면 결과가 운영과 같아야 한다(재현 확인용. measureScenarios가 시나리오마다 검사한다).
+         */
+        fun simulatedSeeds(srRaw: String, graph: ProjectGraph, englishToken: Regex): SeedSelectionResult = quiet {
             val sr = srRaw.trim()
-            val auto = AgenticSeedSelector.heuristicSeeds(sr, graph)
+            val direct = englishToken.findAll(sr).map { it.value }.toList()
+            val stopWords = setOf("추가", "생성", "신규", "삭제", "제거", "수정", "변경", "기능", "항목", "목록", "조회", "화면", "출력", "관련", "처리", "동작", "적용", "로직", "기반", "부분")
+            val korean = Regex("[가-힣]{2,}").findAll(sr).map { it.value }.filter { it !in stopWords }.toList()
+            val dict = DomainDictionary.load(graph, domainNouns = true)
+            val translated = korean.flatMap { dict.translate(it) }.filter { it.length >= 2 && !GenericTranslationTokens.isGeneric(it) }
+                .filter { it.length >= 4 && it !in direct }.distinct()
+            class Scored(val className: String, val score: Int, val layerRank: Int, val order: Int, val nameScore: Int, val directScore: Int)
+            val scored = graph.files.values.mapIndexedNotNull { order, node ->
+                val directScore = 4 * direct.distinct().count { node.className.contains(it, ignoreCase = true) }
+                val translatedScore = 2 * translated.count { node.className.contains(it, ignoreCase = true) }
+                val localScore = 3 * korean.distinct().count { t -> node.localName?.contains(t) == true }
+                val commentScore = korean.distinct().count { t -> node.koreanComments.any { it.contains(t) } }
+                val total = directScore + translatedScore + localScore + commentScore
+                if (total > 0) Scored(node.className, total, AgenticSeedSelector.seedLayerRank(node.className), order, directScore + translatedScore, directScore) else null
+            }
+            val batchName = Regex("Batch|Runner|Job|Cli")
+            val batchRequested = Regex("배치|batch|스케줄|job|runner", RegexOption.IGNORE_CASE).containsMatchIn(sr)
+            val nonBatch = scored.filter { !batchName.containsMatchIn(it.className) || it.directScore > 0 || batchRequested }
+            val byScore = nonBatch.sortedWith(compareByDescending<Scored> { it.score }.thenBy { it.layerRank }.thenBy { it.order })
+                .map { it.className }.distinct().take(5)
+            val koreanOnly = nonBatch.filter { it.nameScore == 0 }.sortedBy { it.order }.map { it.className }.distinct().take(2)
+            val seeds = (byScore + koreanOnly).distinct().ifEmpty { scored.sortedBy { it.order }.map { it.className }.distinct().take(5) }
+            val isFrontend = !FrontendKeywordRule.isBackendOnly(sr) &&
+                (FrontendKeywordRule.isExplicitFrontend(sr) || seeds.any { it.endsWith("Controller") || it.endsWith("View") })
+            // 토큰 규칙과 무관한 값(changeIntent, layerHint, reasoning, usedFallback)은 운영 결과를 그대로 쓴다
+            AgenticSeedSelector.heuristicSeeds(sr, graph).copy(seedClasses = seeds, frontendRelevant = isFrontend)
+        }
+
+        fun rank(graph: ProjectGraph, srRaw: String, givenSeeds: List<String>? = null, limit: Int = 30, autoSeed: SeedSelectionResult? = null): Ranked = quiet {
+            val sr = srRaw.trim()
+            val auto = autoSeed ?: AgenticSeedSelector.heuristicSeeds(sr, graph)
             val seed = if (givenSeeds.isNullOrEmpty()) auto
                 else auto.copy(seedClasses = givenSeeds.distinct(), reasoning = "지정 시드(llm0.seeds 또는 정답 클래스)", usedFallback = false)
             val known = graph.files.values.map { it.className }.toSet() + graph.resourceNodes.map { it.path.substringAfterLast('/') }.toSet()
@@ -431,6 +474,8 @@ class Llm0RankRunner {
         val misses = mutableListOf<Map<String, Any?>>()
         val p1Thresholds = prop("llm0.p1")?.split(",")?.mapNotNull { it.trim().toIntOrNull() } ?: emptyList()
         val p1Mismatch = mutableListOf<String>()
+        val s1 = prop("llm0.s1") == "true"
+        val s1Mismatch = mutableListOf<String>()
         for (sc in EvalScenarios.loadAll().filter { seen.add(it.graphKey + "|" + it.sr) }) {
             val gts = sc.gtOrEmpty().filter { it.countsForRecall() }
             if (gts.isEmpty()) continue
@@ -485,6 +530,25 @@ class Llm0RankRunner {
                         ))
                     }
                 }
+                // S1 모의(-Dllm0.s1=true): 숫자가 든 식별자를 통째로 비교한 자동 시드. S1 단독과 S1+P1(임계값별)을 나눠 남긴다.
+                if (s1 && mode == "auto") {
+                    if (Llm0Rank.simulatedSeeds(sc.sr, g, Llm0Rank.TOKEN_CURRENT) != r.seed) s1Mismatch.add(sc.id)
+                    val rs = Llm0Rank.rank(g, sc.sr, autoSeed = Llm0Rank.simulatedSeeds(sc.sr, g, Llm0Rank.TOKEN_S1))
+                    val s30 = rs.scored.map { it.path }
+                    if (Llm0Rank.rankP1(g, sc.sr, rs, Int.MAX_VALUE).top.map { it.path } != s30) p1Mismatch.add("${sc.id}_auto_s1")
+                    fun s1Row(name: String, list: List<String>, extra: Map<String, Any?>) = rows.add(linkedMapOf<String, Any?>(
+                        "id" to sc.id, "graph" to sc.graphKey, "mode" to name, "gtMatch" to sc.matchMode(), "required" to gts.size, "targets" to targets.size,
+                        "seeds" to rs.seed.seedClasses, "seedsChanged" to (rs.seed.seedClasses != r.seed.seedClasses),
+                        "frontendRelevant" to listOf(r.seed.frontendRelevant, rs.seed.frontendRelevant), "expanded" to rs.expandedCount, "returned" to list.size,
+                        "exact" to linkedMapOf("hit30" to hits(list, exact), "hit10" to hits(list.take(10), exact), "noise" to list.count { c -> gts.none { exactMatch(it, c) } }),
+                        "gtRanks" to gts.associate { gt -> (gt.path ?: gt.name) to (list.indexOfFirst { exactMatch(gt, it) } + 1) }, // 0 = 상위 30 밖
+                        "top30" to list
+                    ) + extra)
+                    s1Row("auto_s1", s30, emptyMap())
+                    for (t in p1Thresholds) Llm0Rank.rankP1(g, sc.sr, rs, t).let { p ->
+                        s1Row("auto_s1_p1_$t", p.top.map { it.path }, mapOf("demoted" to p.demoted.size, "sharedDems" to p.sharedDems))
+                    }
+                }
                 // (d) 자동 시드에서 놓친 필수 정답 분류
                 if (mode == "auto") {
                     val (all, diag) = Llm0Rank.scoreAll(g, sc.sr, r)
@@ -497,5 +561,6 @@ class Llm0RankRunner {
         val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create()
         File(outDir, "summary.json").writeText(gson.toJson(linkedMapOf("schema" to "llm0-measure/2", "head" to head, "rows" to rows, "misses" to misses)) + "\n", Charsets.UTF_8)
         assertTrue("P1 모의가 운영 순위를 재현하지 못함: $p1Mismatch", p1Mismatch.isEmpty())
+        assertTrue("S1 모의가 운영 시드 선정을 재현하지 못함(운영 토큰 규칙): $s1Mismatch", s1Mismatch.isEmpty())
     }
 }
