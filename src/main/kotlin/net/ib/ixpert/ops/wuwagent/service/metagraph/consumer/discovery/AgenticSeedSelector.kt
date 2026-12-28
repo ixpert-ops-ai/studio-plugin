@@ -28,7 +28,7 @@ class AgenticSeedSelector(
         println("================================================================")
         println("SR: $srText")
 
-        val toolsEngine = AgenticGraphTools(graph)
+        val toolsEngine = AgenticGraphTools(graph, srText = srText)
         val toolDefinitions = AgenticGraphTools.DEFINITIONS
 
         val systemPrompt = """
@@ -477,7 +477,9 @@ class AgenticSeedSelector(
 class AgenticGraphTools(
     private val graph: ProjectGraphQueryable,
     // B-82 8: 검색 사전에 도메인 명사(설문 → survey)를 넣을지. 기본 false는 종전 동작이다(측정용 선택지).
-    private val domainNouns: Boolean = false
+    private val domainNouns: Boolean = false,
+    // 요구사항: metadata를 줄일 때 맞는 항목을 먼저 보이는 데만 쓴다(검색 점수에는 쓰지 않는다)
+    private val srText: String = ""
 ) {
     companion object {
         private val STRUCTURAL_STOPWORDS = setOf(
@@ -586,7 +588,17 @@ class AgenticGraphTools(
 
     private val dictionary by lazy { DomainDictionary.load(graph, domainNouns) }
 
+    private val viewDictionary by lazy { DomainDictionary.load(graph, domainNouns = true) }
+
+    /** 요구사항과 지금까지의 검색어. metadata에서 먼저 보일 항목을 고른다. */
+    private var focus: MetadataPromptView.Words? = null
+    private fun focus(query: String = ""): MetadataPromptView.Words {
+        val base = focus ?: MetadataPromptView.words(srText, viewDictionary)
+        return (if (query.isBlank()) base else base + MetadataPromptView.words(query, viewDictionary)).also { focus = it }
+    }
+
     fun searchGraphNodes(query: String, domainHint: String? = null, limit: Int = 10): List<Map<String, Any>> {
+        val focusWords = focus(query)
         val rawTokens = query.lowercase().split(Regex("[^a-z0-9가-힣]")).filter { it.isNotBlank() }
         val directEnglishTokens = rawTokens.filter { it.matches(Regex("[a-z0-9]+")) }
         val koreanTokens = rawTokens.filter { it.matches(Regex("[가-힣]+")) }
@@ -711,7 +723,7 @@ class AgenticGraphTools(
                     "path" to rNode.path,
                     "fileType" to rNode.type.name,
                     "localName" to "${rNode.layer} 리소스 (${rNode.type})",
-                    "keyMethods" to (metaMethods.ifEmpty { metaSqlIds }).take(5),
+                    "keyMethods" to MetadataPromptView.short(metaMethods.ifEmpty { metaSqlIds }, focusWords, 5, separatorLength = 3),
                     "matchScore" to score
                 )
                 Pair(resultMap, score)
@@ -778,7 +790,7 @@ class AgenticGraphTools(
                 "layer" to rNode.layer,
                 "localName" to "${rNode.layer} 리소스 (${rNode.type})",
                 "linkedTo" to rNode.linkedTo,
-                "metadata" to (rNode.metadata ?: emptyMap<String, Any>())
+                "metadata" to MetadataPromptView.detail(rNode.metadata ?: emptyMap(), focus())
             )
         }
 

@@ -35,6 +35,13 @@ class Stage0GraphScanner(
         "total_count", "horizon_count", "vertical_count", "page_start", "page_end"
     )
 
+    /**
+     * 리소스 항목의 앞 20개만 읽는다. 그래프에는 전부 저장되지만, 점수가 일치 개수만큼 더해지므로 목록이 긴 화면이 유리해지지 않게 한다.
+     * 21번째 이후의 이름은 /clarify가 찾지 못한다(docs/sql_cap_design.md의 남은 한계).
+     */
+    private fun firstItems(node: net.ib.ixpert.ops.wuwagent.service.metagraph.model.ResourceNode, key: String): List<String> =
+        (node.metadata[key] as? List<*>)?.mapNotNull { it?.toString() }?.take(20) ?: emptyList()
+
     private fun isGenericOrAuditField(name: String): Boolean {
         val lower = name.lowercase()
         if (GENERIC_FIELDS.contains(lower)) return true
@@ -112,7 +119,7 @@ class Stage0GraphScanner(
                     extractFieldsFromMethods(node).any { it.equals(tokenLower, ignoreCase = true) } ||
                     node.methods.any { it.name.equals(tokenLower, ignoreCase = true) }
                 } || graph.resourceNodes.any { rNode ->
-                    val inputs = (rNode.metadata["input_field"] as? List<*>)?.mapNotNull { it?.toString()?.lowercase() } ?: emptyList()
+                    val inputs = firstItems(rNode, "input_field").map { it.lowercase() }
                     inputs.contains(tokenLower)
                 }
 
@@ -261,10 +268,10 @@ class Stage0GraphScanner(
         // 엣지 1: 구조 식별자 공유 엣지 (DTO/클래스 필드 ↔ ResourceNode metadata)
         // ─────────────────────────────────────────────────────────────
         for (rNode in graph.resourceNodes) {
-            val inputFields = (rNode.metadata["input_field"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
-            val jsFields = (rNode.metadata["field"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
-            val methods = (rNode.metadata["methods"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
-            val paramTypes = (rNode.metadata["parameter_type"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList()
+            val inputFields = firstItems(rNode, "input_field")
+            val jsFields = firstItems(rNode, "field")
+            val methods = firstItems(rNode, "methods")
+            val paramTypes = firstItems(rNode, "parameter_type")
 
             val matchedSymbols = mutableListOf<String>()
             val signals = mutableSetOf<ProvenanceSignal>()

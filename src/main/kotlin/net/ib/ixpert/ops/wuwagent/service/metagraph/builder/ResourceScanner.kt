@@ -26,11 +26,32 @@ class ResourceScanner(private val projectRoot: Path) {
     )
 
     // 크기 제한
+    // 항목 수는 자르지 않는다(뒤쪽 SQL ID가 그래프에서 사라졌다). LLM 입력으로 쓸 때 MetadataPromptView가 줄인다.
     private val maxFileSizeBytes = 500_000L  // 500KB
-    
-    // Circuit Breaker 상한선
-    private val maxHintsPerFile = 100
-    private val maxHintsPerCategory = 20
+
+    companion object {
+        /** XML 주석을 지운다. CDATA 안의 `<!--`는 주석이 아니므로 그대로 둔다. 닫히지 않은 주석도 그대로 둔다. */
+        internal fun stripXmlComments(text: String): String {
+            val out = StringBuilder(text.length)
+            var i = 0
+            while (i < text.length) {
+                val comment = text.indexOf("<!--", i)
+                if (comment < 0) break
+                val cdata = text.indexOf("<![CDATA[", i)
+                if (cdata in 0 until comment) {
+                    val end = text.indexOf("]]>", cdata).let { if (it < 0) text.length else it + 3 }
+                    out.append(text, i, end)
+                    i = end
+                    continue
+                }
+                val end = text.indexOf("-->", comment + 4)
+                if (end < 0) break
+                out.append(text, i, comment).append(' ')
+                i = end + 3
+            }
+            return out.append(text, i, text.length).toString()
+        }
+    }
 
     fun scan(): List<ResourceNode> {
         return projectRoot.toFile().walkTopDown()
@@ -64,23 +85,15 @@ class ResourceScanner(private val projectRoot: Path) {
         val patterns = ScanProfiles.getProfileForExtension(file.extension)
         if (patterns.isEmpty()) return null
 
+        // 종류는 원문으로 판별하고(위), 항목은 XML 주석을 뺀 글에서 찾는다
+        val body = if (file.extension.equals("xml", ignoreCase = true)) stripXmlComments(content) else content
         val hints = mutableMapOf<String, MutableList<String>>()
-        var totalHintCount = 0
 
         patterns.forEach { pattern ->
-            if (totalHintCount >= maxHintsPerFile) return@forEach
-
-            pattern.regex.findAll(content).forEach inner@{ match ->
-                if (totalHintCount >= maxHintsPerFile) return@inner
-
+            pattern.regex.findAll(body).forEach inner@{ match ->
                 val value = match.groupValues[pattern.groupIndex].trim()
                 if (value.isEmpty() || value.length > 200) return@inner
-
-                val categoryList = hints.getOrPut(pattern.category) { mutableListOf() }
-                if (categoryList.size >= maxHintsPerCategory) return@inner
-
-                categoryList.add(value)
-                totalHintCount++
+                hints.getOrPut(pattern.category) { mutableListOf() }.add(value)
             }
         }
 
@@ -102,7 +115,7 @@ class ResourceScanner(private val projectRoot: Path) {
         // 테이블 매칭 후처리 (탐욕적 매칭 보완)
         if (hints.containsKey("table_name")) {
             val initialTables = hints["table_name"] ?: emptyList()
-            hints["table_name"] = extractAdditionalTables(content, initialTables).toMutableList()
+            hints["table_name"] = extractAdditionalTables(body, initialTables).toMutableList()
         }
 
         val relativePath = projectRoot.relativize(file.toPath()).toString().replace("\\", "/")
@@ -114,7 +127,7 @@ class ResourceScanner(private val projectRoot: Path) {
             layer = classifyLayer(type, relativePath),
             linkedTo = emptyList(),
             linkType = "",
-            metadata = hints.mapValues { it.value.distinct().take(maxHintsPerCategory) },
+            metadata = hints.mapValues { it.value.distinct() },
             localName = localName
         )
     }

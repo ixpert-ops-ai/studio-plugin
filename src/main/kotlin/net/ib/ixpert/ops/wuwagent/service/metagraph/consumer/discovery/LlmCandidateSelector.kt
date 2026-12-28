@@ -393,7 +393,8 @@ class LlmCandidateSelector(
                         appendLine("- Linked to: ${rNode.linkedTo.joinToString(", ")}")
                     }
                     if (rNode.metadata.isNotEmpty()) {
-                        val metaStr = rNode.metadata.entries.joinToString("; ") { "${it.key}: ${it.value}" }
+                        val words = MetadataPromptView.words(userQuery, DomainDictionary.load(projectGraph, domainNouns = true))
+                        val metaStr = MetadataPromptView.compact(rNode.metadata, words).entries.joinToString("; ") { "${it.key}: ${it.value}" }
                         appendLine("- Metadata: $metaStr")
                     }
                     appendLine()

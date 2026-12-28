@@ -2,6 +2,8 @@ package net.ib.ixpert.ops.wuwagent.agent
 
 import com.intellij.openapi.diagnostic.Logger
 import net.ib.ixpert.ops.wuwagent.client.LLMClient
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainDictionary
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.MetadataPromptView
 import net.ib.ixpert.ops.wuwagent.service.metagraph.model.ProjectGraph
 import net.ib.ixpert.ops.wuwagent.service.metagraph.model.FileNode
 import java.nio.file.Path
@@ -493,6 +495,7 @@ class FileRelevanceVerifier(
     }
 
     private fun buildBatchPrompt(userQuery: String, specs: List<TargetFileSpec>, graph: ProjectGraph, mdRoot: Path, keys: List<String>): String {
+        val focus = MetadataPromptView.words(userQuery, DomainDictionary.load(graph, domainNouns = true))
         return buildString {
             appendLine("## 요구사항")
             appendLine(userQuery)
@@ -511,7 +514,7 @@ class FileRelevanceVerifier(
                     appendLine("- (신규 제안)")
                     appendLine(spec.description)
                 } else {
-                    val context = buildFileContext(spec.path, graph, mdRoot)
+                    val context = buildFileContext(spec.path, graph, mdRoot, focus)
                     appendLine(context)
                 }
                 appendLine("-------------")
@@ -522,7 +525,7 @@ class FileRelevanceVerifier(
         }
     }
 
-    private fun buildFileContext(path: String, graph: ProjectGraph, mdRoot: Path): String {
+    private fun buildFileContext(path: String, graph: ProjectGraph, mdRoot: Path, focus: MetadataPromptView.Words): String {
         val fileName = extractFileName(path)
         val mdFile = mdRoot.resolve("$fileName.md")
         val node = graph.files[path]
@@ -537,38 +540,28 @@ class FileRelevanceVerifier(
 
         val resourceNode = graph.resourceNodes.find { it.path == path || it.path.endsWith("/$fileName") }
         if (resourceNode != null) {
-            return buildResourceContext(resourceNode)
+            return buildResourceContext(resourceNode, focus)
         }
         
         return "정보 없음"
     }
 
-    private fun buildResourceContext(resource: net.ib.ixpert.ops.wuwagent.service.metagraph.model.ResourceNode): String {
+    private fun buildResourceContext(resource: net.ib.ixpert.ops.wuwagent.service.metagraph.model.ResourceNode, focus: MetadataPromptView.Words): String {
         return buildString {
             appendLine("- fileType: ${resource.type}, layer: ${resource.layer}")
             appendLine("- path: ${resource.path}")
             if (resource.linkedTo.isNotEmpty()) {
                 appendLine("- linkedTo: ${resource.linkedTo.joinToString(", ")}")
             }
-            val meta = resource.metadata
-            if (meta.isNotEmpty()) {
-                val inputFields = (meta["input_field"] as? List<*>)?.mapNotNull { it?.toString() }
-                if (!inputFields.isNullOrEmpty()) {
-                    appendLine("- inputFields: ${inputFields.take(10).joinToString(", ")}")
-                }
-                val methods = (meta["methods"] as? List<*>)?.mapNotNull { it?.toString() }
-                if (!methods.isNullOrEmpty()) {
-                    appendLine("- methods: ${methods.take(10).joinToString(", ")}")
-                }
-                val sqlIds = (meta["sql_id"] as? List<*>)?.mapNotNull { it?.toString() }
-                if (!sqlIds.isNullOrEmpty()) {
-                    appendLine("- sqlIds: ${sqlIds.take(10).joinToString(", ")}")
-                }
-                val scriptSrc = (meta["script_src"] as? List<*>)?.mapNotNull { it?.toString() }
-                if (!scriptSrc.isNullOrEmpty()) {
-                    appendLine("- scriptSrc: ${scriptSrc.joinToString(", ")}")
-                }
+            // 그래프에는 항목이 전부 있다. 여기서 요구사항과 맞는 것부터 줄이고 생략한 개수를 적는다(글자 수는 앞에서부터 자를 때를 넘지 않는다).
+            fun line(label: String, key: String, max: Int) {
+                val items = (resource.metadata[key] as? List<*>)?.mapNotNull { it?.toString() }
+                if (!items.isNullOrEmpty()) appendLine("- $label: ${MetadataPromptView.short(items, focus, max).joinToString(", ")}")
             }
+            line("inputFields", "input_field", 10)
+            line("methods", "methods", 10)
+            line("sqlIds", "sql_id", 10)
+            line("scriptSrc", "script_src", 20)
         }
     }
 

@@ -42,8 +42,9 @@ class ResourceScannerTest {
         assertNotNull(businessJsNode)
         assertEquals(ResourceType.SCRIPT, businessJsNode?.type)
         val apiUrls = businessJsNode?.metadata?.get("api_url") as? List<*>
-        // Circuit breaker limit checks (should not exceed 20 for this category)
-        assertTrue("Category hints should not exceed 20", apiUrls!!.size <= 20)
+        // 항목 수를 자르지 않는다: 파일에 있는 값이 중복 없이 들어 있다(20개 초과는 MetadataCapTest)
+        assertTrue(apiUrls!!.isNotEmpty())
+        assertEquals(apiUrls.distinct(), apiUrls)
 
         val viewNode = nodes.find { it.path.endsWith("sample_view.jsp") }
         assertNotNull(viewNode)

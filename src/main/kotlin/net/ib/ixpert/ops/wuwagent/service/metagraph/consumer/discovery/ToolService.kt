@@ -209,7 +209,8 @@ object ToolService {
             "path" to node.path,
             "type" to node.type.name,
             "layer" to node.layer,
-            "metadata" to node.metadata
+            // 이 도구는 요구사항을 받지 않으므로 원래 순서대로 줄인다
+            "metadata" to MetadataPromptView.compact(node.metadata, MetadataPromptView.NONE, separatorLength = 3)
         )
         return gson.toJson(summary)
     }
