@@ -371,6 +371,8 @@ m84는 서버 의존 14개 클래스를 뺀 전체 시험 실행과 하네스 7�
 
 ## 9. SQL ID 20개 상한 조사 (2026-12-28, 코드 변경 없음)
 
+이 절은 상한이 있던 때의 기록이다. 같은 날 `a5fd081`에서 저장 상한을 없앴다(`docs/sql_cap_design.md` 10절).
+
 ### 어디에 걸리나
 
 - `ResourceScanner.kt:33` `maxHintsPerCategory = 20`은 `ScanProfile.kt`의 **모든 항목**에 걸린다(sql_id, table_name, parameter_type, api_url, form_action, input_field, script_src, config_key 등). `:80`에서 정규식 일치를 모을 때 한 번, `:117`에서 중복을 없앤 뒤 한 번 더 자른다. 앞 20개에 중복이 있으면 남는 수는 20보다 적다.
