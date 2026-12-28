@@ -360,9 +360,9 @@ class Llm0RankRunner {
     }
 
     /** 정답이 가리키는 그래프 노드(완전 일치 기준). 이름이 같은 노드가 여럿이면 모두(경로순). */
-    private class GtNode(val path: String, val isResource: Boolean, val kind: String, val layer: String)
+    internal class GtNode(val path: String, val isResource: Boolean, val kind: String, val layer: String)
 
-    private fun resolveGt(g: ProjectGraph, gt: EvalGt): List<GtNode> =
+    internal fun resolveGt(g: ProjectGraph, gt: EvalGt): List<GtNode> =
         (g.files.values.filter { exactMatch(gt, it.path) }.map { GtNode(it.path, false, it.fileType.name, it.layer.name) } +
             g.resourceNodes.filter { exactMatch(gt, it.path) }.map { GtNode(it.path, true, it.type.name, it.layer) })
             .sortedBy { it.path }
@@ -440,7 +440,7 @@ class Llm0RankRunner {
         }
     }
 
-    private fun classifyMiss(g: ProjectGraph, sr: String, r: Llm0Rank.Ranked, all: List<ScoredFile>, diag: Map<String, String>, gt: EvalGt): Map<String, Any?> {
+    internal fun classifyMiss(g: ProjectGraph, sr: String, r: Llm0Rank.Ranked, all: List<ScoredFile>, diag: Map<String, String>, gt: EvalGt): Map<String, Any?> {
         val nodes = resolveGt(g, gt)
         val base = linkedMapOf<String, Any?>("gt" to (gt.path ?: gt.name))
         if (nodes.isEmpty()) return base + mapOf("category" to "1_NO_NODE", "detail" to "완전 일치 노드 없음")

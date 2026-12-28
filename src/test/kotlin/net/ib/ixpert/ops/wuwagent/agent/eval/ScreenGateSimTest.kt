@@ -29,7 +29,7 @@ import java.io.File
 class ScreenGateSimTest {
 
     /** [topN]: Controller를 찾을 상위 후보 수(시드는 항상 포함). [srWords]: 파일 이름이나 경로가 SR 낱말과 겹치는 것만. */
-    private enum class Screen(val label: String, val topN: Int = 0, val srWords: Boolean = false) {
+    internal enum class Screen(val label: String, val topN: Int = 0, val srWords: Boolean = false) {
         OFF("끔"), ALL("전부 켬"),
         LINKED_10("Controller 직접 연결(상위10)", 10), LINKED_30("Controller 직접 연결(상위30)", 30),
         WORDS_10("직접 연결+SR 낱말(상위10)", 10, true), WORDS_30("직접 연결+SR 낱말(상위30)", 30, true),
@@ -37,7 +37,7 @@ class ScreenGateSimTest {
         WORDS_ALL("확장된 모든 Controller 연결+SR 낱말", Int.MAX_VALUE, true)
     }
 
-    private class Sim(val ranked: Llm0Rank.Ranked, val added: List<String>)
+    internal class Sim(val ranked: Llm0Rank.Ranked, val added: List<String>)
 
     /** 2번 소스 확인에서 "수정 필요"로 확인된, 운영이 놓친 정답 9개(docs/llm0_baseline.md 10절). */
     private val confirmed = mapOf(
@@ -61,7 +61,7 @@ class ScreenGateSimTest {
         return if (p.contains("webapp/")) p.substringAfterLast("webapp/") else p.substringAfterLast("src/")
     }
 
-    private fun simulate(g: ProjectGraph, srRaw: String, screen: Screen, minScore: Int): Sim = Llm0Rank.quiet {
+    internal fun simulate(g: ProjectGraph, srRaw: String, screen: Screen, minScore: Int): Sim = Llm0Rank.quiet {
         val sr = srRaw.trim()
         val base = AgenticSeedSelector.exactNameFirstSeeds(sr, g)
         val seed = if (screen == Screen.ALL) base.copy(frontendRelevant = true) else base
