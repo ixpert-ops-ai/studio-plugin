@@ -37,7 +37,7 @@ import java.io.PrintStream
  *  - 결정성:    위와 같은 프로퍼티로 같은 입력을 3회 돌려 결과 바이트가 같은지 본다.
  *  - 시나리오:  -Dllm0.measure=true [-Dllm0.measureOut=<폴더>] → 평가 시나리오(MeasureB83Test와 같은 집합)를 (a) 자동 시드 (b) 정답 클래스 시드
  *              (c) 진입점 정답 1개 시드로 재고, (d) (a)에서 놓친 필수 정답의 원인을 분류한다(summary.json의 misses).
- *              모의: -Dllm0.p1=3,5,10(공용 DEM 승급 중단), -Dllm0.s1=true(숫자가 든 식별자를 통째로 비교하는 시드. p1과 함께 주면 S1+P1도 잰다)
+ *              모의: -Dllm0.p1=3,5,10(공용 DEM 승급 중단), -Dllm0.s1=true(숫자가 든 식별자를 통째로 비교하는 시드. p1과 함께 주면 S1+P1도 잰다. S1c 모의도 함께 잰다)
  */
 class Llm0RankRunner {
 
@@ -66,18 +66,42 @@ class Llm0RankRunner {
             val scored: List<ScoredFile>, val discovery: DiscoveryResult, val expanded: Map<String, ExpansionStep>
         )
 
-        /** 운영 heuristicSeeds의 영문 토큰 규칙(AgenticSeedSelector.kt:370). 숫자에서 끊긴다: aCMBTBAPC024DEM → aCMBTBAPC, DEM. */
+        /** 운영 heuristicSeeds의 영문 토큰 규칙. 숫자에서 끊긴다: aCMBTBAPC024DEM → aCMBTBAPC, DEM. */
         val TOKEN_CURRENT = Regex("[a-zA-Z]{3,}")
         /** S1: 숫자가 든 식별자를 통째로 한 토큰으로 본다: aCMBTBAPC024DEM. 숫자가 없는 낱말은 운영 규칙과 같다. */
         val TOKEN_S1 = Regex("[a-zA-Z][a-zA-Z0-9]{2,}")
 
         /**
-         * S1 모의(운영 코드는 바꾸지 않는다): AgenticSeedSelector.heuristicSeeds(:369-421)를 옮겨 적고 영문 토큰 규칙만 [englishToken]으로 바꾼다.
+         * S1 모의(운영 코드는 바꾸지 않는다): AgenticSeedSelector.heuristicSeeds를 옮겨 적고 영문 토큰 규칙만 [englishToken]으로 바꾼다.
          * [TOKEN_CURRENT]를 주면 결과가 운영과 같아야 한다(재현 확인용. measureScenarios가 시나리오마다 검사한다).
          */
-        fun simulatedSeeds(srRaw: String, graph: ProjectGraph, englishToken: Regex): SeedSelectionResult = quiet {
+        fun simulatedSeeds(srRaw: String, graph: ProjectGraph, englishToken: Regex): SeedSelectionResult {
             val sr = srRaw.trim()
-            val direct = englishToken.findAll(sr).map { it.value }.toList()
+            return simulate(sr, graph, englishToken.findAll(sr).map { it.value }.toList(), sr, emptyList())
+        }
+
+        /** SR에 나온 순서의 숫자 포함 식별자(3글자 이상)와, 클래스명·한글명(localName)이 그 식별자와 대소문자 무시로 완전 일치하는 노드의 클래스명. */
+        fun digitIdentifiers(srRaw: String, graph: ProjectGraph): List<Pair<String, List<String>>> =
+            Regex("(?<![a-zA-Z0-9_])[a-zA-Z][a-zA-Z0-9_]{2,}").findAll(srRaw).map { it.value }.filter { t -> t.any { it in '0'..'9' } }.distinct()
+                .map { t -> t to graph.files.values.filter { it.className.equals(t, ignoreCase = true) || it.localName.equals(t, ignoreCase = true) }.map { it.className }.distinct() }
+                .toList()
+
+        /**
+         * S1c 모의: 숫자 포함 식별자가 노드와 완전 일치하면 그 노드를 시드 맨 앞에 두고 그 식별자의 조각은 점수에서 뺀다(시드는 총 5개).
+         * 일치하는 노드가 없는 식별자는 운영의 조각 방식 그대로다. 완전 일치가 하나도 없으면 결과가 운영과 같다(한글 근거 전용 2개 포함 최대 7개).
+         */
+        fun simulatedSeedsS1c(srRaw: String, graph: ProjectGraph): SeedSelectionResult {
+            val sr = srRaw.trim()
+            val matched = digitIdentifiers(sr, graph).filter { it.second.isNotEmpty() }
+            if (matched.isEmpty()) return simulatedSeeds(sr, graph, TOKEN_CURRENT)
+            val names = matched.map { it.first }.toSet()
+            // 식별자 낱말 단위로 보면서 일치한 식별자는 건너뛰고 나머지만 운영 규칙으로 자른다
+            val words = Regex("[a-zA-Z0-9_]+").findAll(sr).map { it.value }.filter { it !in names }.toList()
+            return simulate(sr, graph, words.flatMap { w -> TOKEN_CURRENT.findAll(w).map { it.value }.toList() }, words.joinToString(" ") + " " + Regex("[가-힣]+").findAll(sr).joinToString(" ") { it.value },
+                matched.flatMap { it.second }.distinct())
+        }
+
+        private fun simulate(sr: String, graph: ProjectGraph, direct: List<String>, batchText: String, exactFirst: List<String>): SeedSelectionResult = quiet {
             val stopWords = setOf("추가", "생성", "신규", "삭제", "제거", "수정", "변경", "기능", "항목", "목록", "조회", "화면", "출력", "관련", "처리", "동작", "적용", "로직", "기반", "부분")
             val korean = Regex("[가-힣]{2,}").findAll(sr).map { it.value }.filter { it !in stopWords }.toList()
             val dict = DomainDictionary.load(graph, domainNouns = true)
@@ -93,12 +117,13 @@ class Llm0RankRunner {
                 if (total > 0) Scored(node.className, total, AgenticSeedSelector.seedLayerRank(node.className), order, directScore + translatedScore, directScore) else null
             }
             val batchName = Regex("Batch|Runner|Job|Cli")
-            val batchRequested = Regex("배치|batch|스케줄|job|runner", RegexOption.IGNORE_CASE).containsMatchIn(sr)
+            val batchRequested = Regex("배치|batch|스케줄|job|runner", RegexOption.IGNORE_CASE).containsMatchIn(batchText)
             val nonBatch = scored.filter { !batchName.containsMatchIn(it.className) || it.directScore > 0 || batchRequested }
             val byScore = nonBatch.sortedWith(compareByDescending<Scored> { it.score }.thenBy { it.layerRank }.thenBy { it.order })
                 .map { it.className }.distinct().take(5)
             val koreanOnly = nonBatch.filter { it.nameScore == 0 }.sortedBy { it.order }.map { it.className }.distinct().take(2)
-            val seeds = (byScore + koreanOnly).distinct().ifEmpty { scored.sortedBy { it.order }.map { it.className }.distinct().take(5) }
+            val scoredSeeds = (byScore + koreanOnly).distinct().ifEmpty { scored.sortedBy { it.order }.map { it.className }.distinct().take(5) }
+            val seeds = if (exactFirst.isEmpty()) scoredSeeds else (exactFirst + scoredSeeds).distinct().take(5)
             val isFrontend = !FrontendKeywordRule.isBackendOnly(sr) &&
                 (FrontendKeywordRule.isExplicitFrontend(sr) || seeds.any { it.endsWith("Controller") || it.endsWith("View") })
             // 토큰 규칙과 무관한 값(changeIntent, layerHint, reasoning, usedFallback)은 운영 결과를 그대로 쓴다
@@ -536,7 +561,7 @@ class Llm0RankRunner {
                     val rs = Llm0Rank.rank(g, sc.sr, autoSeed = Llm0Rank.simulatedSeeds(sc.sr, g, Llm0Rank.TOKEN_S1))
                     val s30 = rs.scored.map { it.path }
                     if (Llm0Rank.rankP1(g, sc.sr, rs, Int.MAX_VALUE).top.map { it.path } != s30) p1Mismatch.add("${sc.id}_auto_s1")
-                    fun s1Row(name: String, list: List<String>, extra: Map<String, Any?>) = rows.add(linkedMapOf<String, Any?>(
+                    fun s1Row(name: String, list: List<String>, extra: Map<String, Any?>, rs: Llm0Rank.Ranked) = rows.add(linkedMapOf<String, Any?>(
                         "id" to sc.id, "graph" to sc.graphKey, "mode" to name, "gtMatch" to sc.matchMode(), "required" to gts.size, "targets" to targets.size,
                         "seeds" to rs.seed.seedClasses, "seedsChanged" to (rs.seed.seedClasses != r.seed.seedClasses),
                         "frontendRelevant" to listOf(r.seed.frontendRelevant, rs.seed.frontendRelevant), "expanded" to rs.expandedCount, "returned" to list.size,
@@ -544,10 +569,14 @@ class Llm0RankRunner {
                         "gtRanks" to gts.associate { gt -> (gt.path ?: gt.name) to (list.indexOfFirst { exactMatch(gt, it) } + 1) }, // 0 = 상위 30 밖
                         "top30" to list
                     ) + extra)
-                    s1Row("auto_s1", s30, emptyMap())
+                    s1Row("auto_s1", s30, emptyMap(), rs)
                     for (t in p1Thresholds) Llm0Rank.rankP1(g, sc.sr, rs, t).let { p ->
-                        s1Row("auto_s1_p1_$t", p.top.map { it.path }, mapOf("demoted" to p.demoted.size, "sharedDems" to p.sharedDems))
+                        s1Row("auto_s1_p1_$t", p.top.map { it.path }, mapOf("demoted" to p.demoted.size, "sharedDems" to p.sharedDems), rs)
                     }
+                    // S1c: 완전 일치 노드 우선 + 없는 이름은 조각 방식 유지
+                    val rc = Llm0Rank.rank(g, sc.sr, autoSeed = Llm0Rank.simulatedSeedsS1c(sc.sr, g))
+                    File(outDir, "${sc.id}_s1c_sim.json").writeText(Llm0Rank.toJson(paths.getValue(sc.graphKey), g, sc.sr, rc, head), Charsets.UTF_8)
+                    s1Row("auto_s1c", rc.scored.map { it.path }, mapOf("digitIdentifiers" to Llm0Rank.digitIdentifiers(sc.sr, g).toMap()), rc)
                 }
                 // (d) 자동 시드에서 놓친 필수 정답 분류
                 if (mode == "auto") {
@@ -561,6 +590,5 @@ class Llm0RankRunner {
         val gson = GsonBuilder().setPrettyPrinting().disableHtmlEscaping().serializeNulls().create()
         File(outDir, "summary.json").writeText(gson.toJson(linkedMapOf("schema" to "llm0-measure/2", "head" to head, "rows" to rows, "misses" to misses)) + "\n", Charsets.UTF_8)
         assertTrue("P1 모의가 운영 순위를 재현하지 못함: $p1Mismatch", p1Mismatch.isEmpty())
-        assertTrue("S1 모의가 운영 시드 선정을 재현하지 못함(운영 토큰 규칙): $s1Mismatch", s1Mismatch.isEmpty())
-    }
+        assertTrue("S1 모의가 운영 시드 선정을 재현하지 못함(운영 토큰 규칙): $s1Mismatch", s1Mismatch.isEmpty())    }
 }
