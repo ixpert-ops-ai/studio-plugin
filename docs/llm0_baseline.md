@@ -8,7 +8,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 경로 | `AgenticSeedSelector.heuristicSeeds`(키워드 시드) → `GraphExpander(maxHop 3)` → `RelevanceScorer(30개, minScore 55)`. 운영 `/analyze` Stage 1의 탐색기 대체 경로와 같은 함수다 |
+| 경로 | `AgenticSeedSelector.exactNameFirstSeeds`(키워드 시드. 2026-12-28 S1c 전에는 `heuristicSeeds`, 8절) → `GraphExpander(maxHop 3)` → `RelevanceScorer(30개, minScore 55)`. 운영 `/analyze` Stage 1의 탐색기 대체 경로와 같은 함수다 |
 | 쓰지 않는 것 | IDE(`Project`, PSI), `GraphLoader`, LLM(탐색기, 신규 파일 탐지, Stage 3 검증) |
 | 운영 코드 | 변경 없음. 운영 코드의 진단 println은 runner 안에서만 버린다 |
 | 출력(JSON) | 스키마 `llm0-rank/1`: 실행 HEAD 해시, 그래프(경로·생성 시각·프레임워크·노드 수), 요구사항, 시드(모드·클래스·그래프에 없는 시드·선정 근거·참고용 근거 낱말), 후보 순위(순위·경로·클래스·계층·점수·발견 경로·hop·출발 노드·보호 여부·시드부터의 근거 사슬), 집계 |
@@ -329,9 +329,98 @@ m84는 서버 의존 14개 클래스를 뺀 전체 시험 실행과 하네스 7�
 | survey_admin | `4da6b9ccac71bea236b853da0bed27018b820df42c81e2b9e475db9212190a33` | 과거 해시 기록 없음. 수정 시각 09-15로 기준선 이전 |
 | member_market | `94ca92cc5845459ebf07badc03357471f637cbfb89e358cb0e275def0d9b6076` | 과거 해시 기록 없음. 수정 시각 08-20으로 기준선 이전 |
 
-## 8. 읽는 법과 한계
+## 8. S1c: 정확히 적은 이름을 시드 맨 앞에 (2026-12-28)
 
-- **하한선:** LLM 0회, 요구사항 문장만으로는 필수 정답 53개 중 28개(53%)가 상위 30 안에, 20개(38%)가 상위 10 안에 든다. 후보 273개 중 245개(90%)가 잡음이다.
+### 규칙
+
+- SR의 숫자 포함 식별자가 클래스명·한글명(`localName`)과 대소문자 무시로 완전 일치하면 그 노드를 SR에 나온 순서로 시드 맨 앞에 두고, 그 식별자의 조각은 점수에 쓰지 않는다. 이때 시드는 총 5개다.
+- 일치하는 노드가 없는 식별자는 조각 방식 그대로다. 일치가 하나도 없으면 결과가 `heuristicSeeds`와 같다(시드 최대 7개).
+- S1의 약점 두 가지(정확한 이름도 4점뿐, 없는 이름의 조각 근거가 사라짐)를 없앤 안이다.
+
+### 반영 범위 (확인)
+
+- 새 함수 `AgenticSeedSelector.exactNameFirstSeeds`를 만들어 탐색기 대체 경로(`fallbackSelection`)만 이것을 쓴다. `heuristicSeeds`는 `ClaimedFieldCheck`(`:245` Stage 0 질문, `:298` 탐색기 사실 블록)가 같이 쓰므로 바꾸지 않았다.
+- **IDE의 최종 결과 표에는 효과가 없다.** 대체 경로로 끝난 분석은 `RequirementAnalysisPipeline.kt:429`에서 결과를 버리고 안내만 낸다(`:86` `incompleteOnFallback = project != null`). 그 전에 나오는 Stage 3 후보 카드(`:360`)와 검증 입력에는 반영된다. 지금 효과가 끝까지 보이는 곳은 `project`가 없는 실행(하네스, LLM 0회 순위)이다.
+- 탐색기의 검색 도구 `searchGraphNodes`는 이름을 숫자에서 자르지 않는다(영숫자가 아닌 글자에서만 자른다). S1·S1c가 고친 문제는 탐색기 쪽에는 없다.
+
+### 결과 (완전 일치 기준, 자동 시드)
+
+| 조건 | dev 필수 53: 상위30 / 상위10 | 잡음 / 후보 | holdout 필수 7: 상위30 |
+|---|---|---|---|
+| 운영(이전) | 28 / 20 | 245 / 273 | 0 |
+| S1 모의 | 32 / 25 | 237 / 269 | 0 |
+| **S1c 모의** | **32 / 25** | **220 / 252** | 0 |
+| **S1c 운영** | **32 / 25** | **220 / 252** | 0 |
+
+- 모의와 운영의 결과 JSON은 19개 시나리오 모두 바이트가 같다. 적중이 줄어든 시나리오는 없다.
+- 바뀐 것은 D2(상위30/상위10/잡음 1/0/29 → 1/1/29)와 D3(1/1/29 → 5/5/4)뿐이다.
+- D3의 잡음이 S1(21)보다 적은 것은 시드 상한 5개 덕분이다. 한글 근거 전용 시드 2개(`APCADCstJMngtBIZ`, `APCADPaycoCstIntlzBIZ`)가 빠져 확장 결과가 298개에서 24개로 준다.
+- 숫자 포함 식별자: `aCMBTBAPC024DEM`(D2·D3)은 그래프에 있고, `SAPACMM0802S01`(D3)은 없다.
+- 효과가 난 두 시나리오는 같은 프로젝트, 같은 정답이라 사례 하나로 읽는다(7절 한계와 같다).
+- 4절 (a), 5절, 6·7절의 "운영" 값은 S1c 이전의 `heuristicSeeds`로 잰 것이다. 러너의 `auto` 모드도 비교를 위해 이전 방식을 유지하고, 새 운영 값은 `auto_prod`로 남긴다.
+
+### m84와 하네스 (strat10)
+
+- 884건 중 실패 42, 건너뜀 33. 늘어난 5건은 `ExactNameFirstSeedsTest`이고 모두 통과했다. 실패 메시지 diff는 strat0 대비 0이다.
+- 하네스는 survey_admin·ISM 블록 5개가 EXACT_MATCH이고 APC 블록 2개가 바뀌었다. b83 기준 파일은 아직 갱신하지 않았다.
+
+| 블록 | 정답 생존 | 목록 수 |
+|---|---|---|
+| APC Transit Card (LlmOff) | 1/5 → 5/5 | 31 → 10 |
+| APC DEM Isolated (LlmOn) | 0/5 → 1/5(024DEM) | 30 → 22 |
+
+## 9. SQL ID 20개 상한 조사 (2026-12-28, 코드 변경 없음)
+
+### 어디에 걸리나
+
+- `ResourceScanner.kt:33` `maxHintsPerCategory = 20`은 `ScanProfile.kt`의 **모든 항목**에 걸린다(sql_id, table_name, parameter_type, api_url, form_action, input_field, script_src, config_key 등). `:80`에서 정규식 일치를 모을 때 한 번, `:117`에서 중복을 없앤 뒤 한 번 더 자른다. 앞 20개에 중복이 있으면 남는 수는 20보다 적다.
+- 파일 하나의 합계에도 상한이 있다(`:32` `maxHintsPerFile = 100`). 20만 올리면 이 상한이 다음으로 걸린다.
+
+### 목록을 쓰는 곳
+
+| 쓰는 곳 | 항목 | 용도 | 프롬프트 |
+|---|---|---|---|
+| `AgenticSeedSelector.kt` `searchGraphNodes` | sql_id, input_field, methods | 검색 점수(+25), 표시 이름은 앞 5개 | 앞 5개만 |
+| `AgenticSeedSelector.kt` `inspectNodeDetail` | 전체 metadata | 탐색기에 그대로 전달 | **자르지 않음** |
+| `FileRelevanceVerifier.kt:545-560` | sql_id, input_field, methods, script_src | Stage 3 검증 | 앞 10개(script_src만 전부) |
+| `ResourceLinker.kt:100, :154` | namespace, api_url, form_action | 그래프 연결 만들기 | - |
+| `Stage0GraphScanner.kt:115, :264-267` | input_field, field, methods, parameter_type | Stage 0 점수 | - |
+| `LlmCandidateSelector.kt:396`, `ToolService.kt:128, :212`, `MetaGraphModels.kt:102` | 전체 metadata | src/main에서 부르는 곳이 없음 | - |
+
+table_name을 이름으로 골라 쓰는 곳은 없다. `inspectNodeDetail`이 metadata를 통째로 넘길 때만 나간다.
+
+### survey_admin 매퍼별 SQL ID 수
+
+| 매퍼 | 원본 | 그래프 | 잘림 |
+|---|---|---|---|
+| mysql/sql_survey.xml | 65(주석 1개 포함) | 20 | 45 |
+| mssql/sql_app.xml | 52 | 20 | 32 |
+| oracle/sql_app.xml | 46 | 20 | 26 |
+| mssql/sql_user.xml, oracle/sql_user.xml | 각 31 | 각 20 | 각 11 |
+| mssql/sql_push.xml, oracle/sql_push.xml | 각 28 | 각 20 | 각 8 |
+| mssql/sql_system.xml, oracle/sql_system.xml | 각 21 | 각 20 | 각 1 |
+| mysql/sql_user.xml | 20 | 20 | 0 |
+| mysql/sql_batch.xml | 8 | 8 | 0 |
+| mssql/sql_report.xml, oracle/sql_report.xml | 각 6 | 각 6 | 0 |
+| mysql/sql_address.xml | 3 | 3 | 0 |
+| **합계** | **366** | **223** | **143 (39%)** |
+
+### ISM
+
+- 매퍼 622개 중 sql_id가 정확히 20개인 것이 21개, table_name이 정확히 20개인 것이 117개, 둘 중 하나라도 20개인 것이 121개다. 원본 소스가 없어 실제로 몇 개가 잘렸는지는 모른다(정확히 20개인 파일이 섞였을 수 있다).
+- APC와 member_market 그래프에는 매퍼 노드가 없다.
+
+### 저장은 전부, 프롬프트에서만 줄이기
+
+가능하다. 다만 저장 상한만 풀면 되는 일은 아니다.
+
+1. **프롬프트:** 지금 안 자르는 곳은 `inspectNodeDetail` 하나다(script_src 제외). 여기에 상한을 넣고, 자를 때는 앞에서부터가 아니라 SR과 맞는 항목을 먼저 남겨야 의미가 있다.
+2. **점수와 연결이 바뀐다:** 목록이 길어지면 `searchGraphNodes`의 +25, Stage 0의 점수, `ResourceLinker`의 연결 수가 달라진다. sql_id·table_name만 풀면 연결과 Stage 0은 그대로이고 탐색기 검색만 바뀐다.
+3. **그래프를 다시 만들어야 한다.** 기준 그래프 4개가 바뀌므로 기준선을 새로 재야 한다. APC와 ISM은 소스가 없어 여기서 다시 만들 수 없다.
+
+## 10. 읽는 법과 한계
+
+- **하한선:** LLM 0회, 요구사항 문장만으로는 필수 정답 53개 중 28개(53%)가 상위 30 안에, 20개(38%)가 상위 10 안에 든다. 후보 273개 중 245개(90%)가 잡음이다. S1c 뒤에는 32개(60%)와 25개(47%), 잡음 220/252(87%)이고, 늘어난 것은 모두 APC D2·D3에서 나왔다.
 - **가장 약한 고리는 시드 선정이다.** 정답 시드를 주면 잡음이 61% 줄고 정답은 모두 남는다. 개발자가 출발점을 지정하는 방식의 효과 상한을 보여 주는 값이다.
 - **APC가 가장 낮다(38%).** 한글명 커버리지는 가장 높지만(핵심 계층 98%), 키워드 시드가 같은 업무 접두사를 공유하는 다른 SVC·BIZ를 고르는 경우가 많다. 원인 분석은 하지 않았다.
 - **SR-08(ISM)은 0/3이다.** 시드 4개가 정답과 닿지 않는다. 원인 분석은 하지 않았다.
