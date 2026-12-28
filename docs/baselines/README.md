@@ -26,6 +26,7 @@
 | 갱신 전 | `2ecec9367f0eb7d3ecf6a923cb9fd97957f00ec8587f18e94b76c0883962678a` | `5a84d1382fea8f49ec8d6c66b899bcf43830975d884cf79d7930a5c621831c72` | `d2699877` |
 | 갱신 후 | `b159298ed4fe5d42e6b07019fa7244f1b3e821287bc778f5876ed063f7855638` | `728c5ddba93bc0148bdc2eb4ccf6021f3b7b877a9d50990964581da07a9a5e67` | `86bedbeb` |
 
+- **커밋 메시지 정정:** 이 갱신은 커밋 `c5c7bb3`에 있다. 그 커밋의 메시지는 "test(eval): R-EMAIL 정답 확정(verified) …"으로 잘못 들어갔고(직전 회차의 메시지 파일을 그대로 씀), 실제 내용은 b83 APC 블록 2개 갱신이다. 이미 push되어 메시지는 고치지 않았다. R-EMAIL 정답 확정은 `dc8c17e`다.
 - **DEM Isolated에서 024DEM이 시드가 된 근거:** 이름이 SR 원문에 그대로 적혀 있다. 원문은 "aCMBTBAPC024DEM.selTrcdIsInf 참조하여 …"(`Stage0EngineRoutedBaselineHarnessTest.kt:421`)이고 사용자 발화(`:425`)에도 있다.
 - **전달 경로:** 모의 LLM의 정제문은 이름을 빠뜨린다 → `Stage0ClarificationEngine.kt:1503`이 원문·발화와 정제문을 비교해 빠진 식별자를 `retentionAudit.missingBeforeFix`(`:1589`)에 남긴다 → `AnalyzeInputResolver.kt:62-68`이 정제문 뒤에 `aCMBTBAPC024DEM`, `selTrcdIsInf`를 한 줄씩 붙인다 → `AgenticSeedSelector.kt:354`의 대체 경로가 `exactNameFirstSeeds`(`:369`)로 그 이름과 완전 일치하는 클래스를 첫 시드로 둔다.
 
