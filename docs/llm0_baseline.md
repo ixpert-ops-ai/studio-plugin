@@ -1162,7 +1162,110 @@ R2가 작동하지 않은 커밋은 9개 중 7개다. 운영이 이미 화면을
 
 `6a50b9c` `f68b48e` `3f50a88` `d2c9830` `fc27560` `cb3af2b` `7586245` `b7f55be` `4b34311` `6f56101` `8ae15fb` `7ca0e2f` `f2438fd` `e81c0c5` `a347e47` `21cdbb8` `0893ce0` `954fcfd` `76626f1` `62095cd` `b9daadf` `c76549b` `e366700` `d110c6f` `4dcb25a` `d6fc68b` `43ef0f6` `eb00270` `21d2000` `30c3be7` `1353c67` `2c0a89e` `af259c7` `9b5e3e3` `6ca810c` `06c7973` `2ad4e18` `117465f` `ea56d87` `8e2458c` `97a93e7` `29016d5` `9cc6e26` `f5020c7` `be9b3bd` `f6de208` `2624c5a` `f6090ca` `9eb7c48` `c628c98` `70e659f` `6ff6763` `8f9353c` `85c5ceb` `76ae8d8` `4c3b77a` `0ae995b` `c42aed4` `c5e0a32` `e86a88a` `e37882c` `8166f93` `a2f1de8` `95ffbaf` `6e70cdb` `3194572` `eaa9e6b` `7ddeb96` `bf12160` `742632f` `de07654` `40c17bb` `6450a46` `706474f` `29dc937` `612fb3b` `7fc57cb` `ef3da13` `0fc6a00` `c18cd8c` `a202d34` `ce0045c` `9d0deee` `c44097f` `42cf2e5` `c629b6e` `e1765a0` `9d01883` `6df38f7` `3d4d54d` `50c1130` `131d1ae`
 
-## 24. 읽는 법과 한계
+## 24. LLM 탐색기 확인 결과 (2026-12-29, 한 번 측정)
+
+규칙은 23절 그대로다(먼저 커밋한 `48d68c6`). 모델 `qwen4-35b-a3b`, 20회, 호출 146회. 서버 오류와 재실행 0회, 잘린 응답 0회다. 재계산한 상위 30은 20회 모두 실제 검증 전 후보와 같았다.
+
+**판정: 대체 경로만의 문제.** 네 커밋 모두 "LLM이 찾음"이다. 다만 `2797fe1`은 기준의 최소인 3회 중 2회로 넘겼다.
+
+| 커밋 | 성공 | 내용 |
+|---|---|---|
+| `10cf021` | 3/3 | 검색어 `CI`가 `getCi` 메서드와 `Kmcis` 이름에 닿았다 |
+| `2797fe1` | 2/3 | 1회는 10턴 안에 확정하지 못해 가드 2로 갔다 |
+| `a3bd2da` | 3/3 | |
+| `dd32c5c` | 3/3 | |
+
+### 실행별
+
+토큰은 서버의 `/tokenize`로 요청과 응답 원문을 센 값이다(스트림 응답에 사용량이 없다). 확장·후보·최종은 정답 / 전체다.
+
+| 커밋 | 회 | 경로 | 검색(0건) | 확정한 시드 | 확장 | 검증 전 후보 | 최종 | 잡음 | 토큰 입력+출력 | 초 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `10cf021` (정답 4) | 1 | LLM 확정 | 1 (0) | KmcisServiceImpl, UserServiceImpl, CallbackInfoDto, UserDto | 4/33 | 4/14 | 2/3* | 1 | 26,278+972 | 32 |
+| | 2 | LLM 확정 | 1 (0) | KmcisController, KmcisServiceImpl, CallbackInfoDto, UserServiceImpl | 4/41 | 3/21 | 2/3* | 1 | 19,542+971 | 30 |
+| | 3 | LLM 확정 | 1 (0) | 2회와 같음 | 4/41 | 3/21 | 2/3* | 1 | 19,496+997 | 36 |
+| `2797fe1` (12) | 1 | LLM 확정 | 14 (8) | SurveyServiceImpl, SurveyDto, FileUtil, IpsController | 11/97 | 9/30 | 8/13 | 5 | 48,027+1,342 | 45 |
+| | 2 | LLM 확정 | 13 (7) | SurveyServiceImpl, SurveyDto, survey.preview.js, survey.write.js | 11/68 | 8/30 | 8/14 | 6 | 86,669+1,637 | 56 |
+| | 3 | **가드 2**(턴 소진) | 12 (7) | survey.write.js, survey.preview.js, survey_preview.jsp | 5/46 | 4/27 | 4/8 | 4 | 80,961+1,031 | 41 |
+| `a3bd2da` (5) | 1 | LLM 확정 | 11 (4) | survey.write.js, survey.preview.js, SurveyDto, SurveyServiceImpl | 5/69 | 5/30 | 2/2 | 0 | 86,186+1,566 | 52 |
+| | 2 | LLM 확정 | 8 (3) | survey.write.js, survey.preview.js, survey_write.jsp, SurveyServiceImpl | 5/67 | 5/30 | 3/4 | 1 | 56,090+1,331 | 43 |
+| | 3 | LLM 확정 | 7 (1) | survey.write.js, survey.preview.js, SurveyServiceImpl, SurveyDaoImpl | 5/74 | 5/30 | 3/4 | 1 | 48,620+1,376 | 48 |
+| `dd32c5c` (3) | 1 | LLM 확정 | 3 (0) | SurveyServiceImpl, SurveyDto, SurveyDaoImpl, IpsController | 1/38 | 1/11 | 1/7 | 6 | 28,872+909 | 30 |
+| | 2 | LLM 확정 | 3 (0) | 1회와 같음 | 1/38 | 1/11 | 1/7 | 6 | 28,830+905 | 29 |
+| | 3 | LLM 확정 | 3 (0) | 1회와 같음 | 1/38 | 1/11 | 1/7 | 6 | 28,519+1,084 | 33 |
+
+\* 검증기는 `10cf021`의 후보를 3회 모두 전부 제거했다. 남은 3개는 "전부 제거되면 상위 3개 유지" 안전장치가 되살린 것이다(`FileRelevanceVerifier.kt`). 검증기 판단만으로는 정답이 0개다.
+
+### 비교용 8개와 R0
+
+| 커밋 | 정답 | R0 상위 30 (잡음/후보) | LLM 검증 전 후보 (잡음/후보) | LLM 최종 (잡음/파일) | 검색(0건) | 토큰 입력+출력 | 초 |
+|---|---|---|---|---|---|---|---|
+| `a999144` | 1 | 1 (29/30) | 1 (29/30) | 1 (3/4) | 9 (2) | 61,029+1,671 | 52 |
+| `9ca324b` | 2 | 0 (9/9) | 0 (9/9) | 0 (1/1) | 4 (0) | 27,348+800 | 27 |
+| `f5c2c56` | 7 | 4 (13/17) | 3 (27/30) | 3 (6/9) | 5 (1) | 24,361+1,134 | 33 |
+| `bcfd73b` | 2 | 0 (10/10) | 0 (10/10) | 0 (6/6) | 2 (0) | 19,079+838 | 26 |
+| `e8fbc62` | 2 | 1 (9/10) | 2 (6/8) | 1 (1/2) | 4 (0) | 28,280+799 | 29 |
+| `0a79376` | 4 | 4 (17/21) | 4 (18/22) | 4 (3/7) | 4 (0) | 26,461+1,589 | 43 |
+| `ce8ba86` | 3 | 1 (4/5) | 2 (12/14) | 2 (11/13) | 4 (0) | 28,745+1,275 | 35 |
+| `17a471b` | 3 | 1 (9/10) | 2 (1/3) | 2 (0/2) | 2 (1) | 8,941+649 | 19 |
+| **합계** | 24 | **12 (100/112)** | **14 (112/126)** | **13 (31/44)** | 34 (4) | | |
+
+확정한 시드: `a999144` IpsController, survey.js, header.jsp, survey_write.jsp / `9ca324b` SurveyServiceImpl, SurveyDaoImpl, SurveyDto / `f5c2c56` ApiServiceImpl, SurveyServiceImpl, AlimtalkTmplDto, IpsController / `bcfd73b` SurveyServiceImpl, SurveyDaoImpl, SearchHistRDto, SurveyDto / `e8fbc62` SurveyPartExportRunner, SurveyPartExportJob, SurveyDto, SurveyDaoImpl / `0a79376` UserServiceImpl, UserDao, UserDaoImpl, UserDto / `ce8ba86` UserServiceImpl, IbCenterApiServiceImpl, IbCenterApiService, AlimtalkTmplDto / `17a471b` loginForm.jsp, login.js, IpsController. 8개 모두 LLM이 확정했다.
+
+시드가 있는 커밋에서는 검증 전 후보의 정답이 12개와 14개로 큰 차이가 없다. 1회씩이라 차이를 단정할 수 없다. 최종 결과의 잡음이 적은 것은 검증기가 줄인 것이다.
+
+### 정답을 잃은 단계
+
+| 단계 | 시드 0개 4개(12회, 정답 72) | 비교용 8개(8회, 정답 24) | 전체 96 |
+|---|---|---|---|
+| 유지 | 37 (이 중 6은 안전장치) | 13 | 50 |
+| 탐색기가 못 찾음 | 0 | 6 | 6 |
+| 확장에서 빠짐 | 15 | 2 | **17** |
+| 상위 30 밖 | 8 | 2 | 10 |
+| 검증기가 제거 | 12 | 1 | **13** |
+
+3회씩 잰 커밋이 세 번 들어가므로 비율을 일반화하지 않는다.
+
+- **확장에서 빠짐 17:** `2797fe1`이 9개다(설정 파일은 연결이 없어 3회 모두, 가드 2로 간 3회차는 시드가 화면뿐이라 서버 쪽 6개). `dd32c5c`가 6개다. `IpsController`가 시드이고 `survey.write.js`, `survey.preview.js`가 거기에 연결돼 있는데도 빠졌다. SR에 "등록"이 있으면 이름에 `Create`, `Register`, `Form`이 든 화면만 더하기 때문이다(`GraphExpander.kt:346-377`). 그래서 `loginForm.jsp`는 들어오고 `survey.write.js`는 빠진다.
+- **검증기가 제거 13:** 검증기의 출력 형식에는 파일별 제거 사유가 없다. 아래는 전체 요약에서 읽은 것이다.
+
+| 커밋 | 제거된 정답 | 요약에 적힌 판단 |
+|---|---|---|
+| `10cf021` | 1회 `sql_user.xml`, `UserDto.java` / 2·3회 `sql_user.xml` | 후보 전부를 제거했다. 2회차는 CI를 빌드 파이프라인으로 읽었고, 1·3회차는 후보에 CI 관련 코드가 없다고 봤다. 실제로는 `UserServiceImpl.java:412`, `:421`에 있다 |
+| `a3bd2da` | 1회 `SurveyServiceImpl.java`, `survey.list.js`, `survey.preview.js` / 2·3회 앞의 둘 | 화면의 개수 제한만 바꾸면 된다고 봤다 |
+| `2797fe1` | 1회 `survey_preview.jsp` | 이 파일을 뺀 이유는 적혀 있지 않다 |
+| `e8fbc62` | `SurveyServiceImpl.java` | 기존 조회 기능으로 충분하다고 봤다 |
+
+### 결과가 0건인 검색어
+
+실행된 검색 111회 중 34회, 종류로는 커밋별 17가지다.
+
+| 유형 | 종류 | 검색어 |
+|---|---|---|
+| **라** 소스에는 있으나 그래프에 없음 | **7** | `2797fe1` Image, Attach, 미리보기 / `a3bd2da` 문항수, LMS / `a999144` Logo Footer / `17a471b` Recaptcha |
+| **나** 붙여 쓴 낱말 | 6 | `2797fe1` ImageUpload, ImagePreview, FileUpload, SurveyController / `a999144` SurveyController / `a3bd2da` 복수응답 |
+| **마** 소스에 없음 | 4 | `2797fe1` Thumbnail / `a3bd2da` MultipleResponse, MultipleChoice / `f5c2c56` IbCenter |
+| 가, 다, 바 | 0 | |
+
+- **화면 파일에 있는 낱말은 7개**("라" 전부), **21번째 이후 주석에 있는 낱말은 1개**(LMS)다.
+- **붙여 쓴 영문은 결함이다.** 검색이 낱말을 나누기 전에 소문자로 바꿔(`AgenticSeedSelector.kt:602`) `ImageUpload`가 한 낱말이 된다. 나누면 "나"의 영문 5개는 모두 닿는 노드가 있다. LLM은 대개 `upload file`처럼 띄어 다시 찾아 회복했지만 턴을 썼다. `2797fe1`은 첫 검색 6개가 모두 0건이었고 3회차에 턴이 모자랐다.
+- 영문 검색어는 주석과 비교하지 않는다(`:647-655`). `LMS`는 `ItaTalkTranDto`의 저장된 주석에 있는데도 0건이다.
+
+### 뜻
+
+1. **22절의 수정안은 급하지 않다.** 시드 0개는 LLM이 실패했을 때만 생긴다. IDE에서는 그때 결과 표 대신 안내와 참고 후보가 나오므로, 수정안은 그 참고 후보를 낫게 할 뿐이다.
+2. **LLM 경로의 손실은 확장(17)과 검증기(13)에서 크다.** 먼저 볼 것은 화면 이름 조건과, 짧은 SR에서 검증기가 후보를 모두 제거하는 경우다.
+3. 한 모델, 한 프로젝트, 적은 횟수의 결과다. 운영 기본 모델 `qwen3-coder:30b`로는 재지 않았다.
+
+### 다시 실행하기
+
+```
+gradlew test --rerun --tests "*HistoryLiveTest" -DrunLiveLlmTests=true -Dhist.model=qwen4-35b-a3b -Dhist.liveList=<입력 JSON> -Dhist.liveOut=<결과 JSON> -Dhist.liveDump=<원문 폴더>
+```
+
+입력, 결과, LLM 응답 원문은 저장소 밖에 둔다.
+
+## 25. 읽는 법과 한계
 
 - **하한선:** LLM 0회, 요구사항 문장만으로는 필수 정답 53개 중 28개(53%)가 상위 30 안에, 20개(38%)가 상위 10 안에 든다. 후보 273개 중 245개(90%)가 잡음이다. S1c 뒤에는 32개(60%)와 25개(47%), 잡음 220/252(87%)이고, 늘어난 것은 모두 APC D2·D3에서 나왔다. 정답을 정리한 뒤에는 49개 중 31개와 25개다(14절).
 - **가장 약한 고리는 시드 선정이다.** 정답 시드를 주면 잡음이 61% 줄고 정답은 모두 남는다. 개발자가 출발점을 지정하는 방식의 효과 상한을 보여 주는 값이다.
