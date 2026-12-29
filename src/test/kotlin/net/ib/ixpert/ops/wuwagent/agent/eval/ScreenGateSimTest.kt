@@ -7,6 +7,7 @@ import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.Discovery
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainDictionary
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.DomainExtractor
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.ExpansionStep
+import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.FrontendKeywordRule
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GenericTranslationTokens
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.GraphExpander
 import net.ib.ixpert.ops.wuwagent.service.metagraph.consumer.discovery.NameWordMatch
@@ -61,7 +62,11 @@ class ScreenGateSimTest {
         return if (p.contains("webapp/")) p.substringAfterLast("webapp/") else p.substringAfterLast("src/")
     }
 
-    internal fun simulate(g: ProjectGraph, srRaw: String, screen: Screen, minScore: Int): Sim = Llm0Rank.quiet {
+    /**
+     * [body]: SR 본문(운영의 primaryReq). 겹침 판정의 낱말은 여기서만 뽑는다. [srRaw]는 보조 요구사항까지 합친 문장이고, 운영에서는 둘이 같다.
+     * WORDS_ALL(R2, docs/llm0_baseline.md 19절)은 백엔드 전용 SR이면 화면을 더하지 않는다. 판정은 운영 규칙(FrontendKeywordRule.isBackendOnly)이다.
+     */
+    internal fun simulate(g: ProjectGraph, srRaw: String, screen: Screen, minScore: Int, body: String = srRaw): Sim = Llm0Rank.quiet {
         val sr = srRaw.trim()
         val base = AgenticSeedSelector.exactNameFirstSeeds(sr, g)
         val seed = if (screen == Screen.ALL) base.copy(frontendRelevant = true) else base
@@ -69,12 +74,13 @@ class ScreenGateSimTest {
             RelevanceScorer(g, fileLimit = 30, minScore = minScore).scoreAndFilter(sr, expanded, seed).take(30)
         val expanded = LinkedHashMap(GraphExpander(g, DomainExtractor(g.files), DiscoveryConfig(maxHop = 3)).expand(seed, sr))
         val added = ArrayList<String>()
-        if (screen.topN > 0 && !base.frontendRelevant) {
+        val backendOnly = screen == Screen.WORDS_ALL && FrontendKeywordRule.isBackendOnly(sr)
+        if (screen.topN > 0 && !base.frontendRelevant && !backendOnly) {
             fun isController(path: String) = g.files[path]?.fileType?.name in setOf("CONTROLLER", "REST_CONTROLLER")
             val candidates = if (screen == Screen.WORDS_ALL) expanded.keys.toList() else score(expanded).take(screen.topN).map { it.path }
             val controllers = (g.files.values.filter { it.className in seed.seedClasses }.map { it.path } + candidates)
                 .filter { isController(it) }.toCollection(LinkedHashSet())
-            val words = if (screen.srWords) srWords(sr, g) else emptyList()
+            val words = if (screen.srWords) srWords(body.trim(), g) else emptyList()
             for (r in g.resourceNodes) {
                 if (r.type != ResourceType.VIEW && r.type != ResourceType.SCRIPT) continue
                 val from = r.linkedTo.firstOrNull { it in controllers } ?: continue
